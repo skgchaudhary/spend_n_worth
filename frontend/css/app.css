@@ -1,0 +1,51 @@
+/* Spend n Worth: white on black, everything centred. Loaded after Bootstrap 3, so these win. */
+body, input, button, a, h1, h2, h3, h4, h5, th, select, div {
+    background-color: black !important;
+    color: white !important;
+    text-align: center;
+}
+h1, h2, h3, h4, h5 {
+    display: flex;
+    justify-content: center;
+}
+[hidden] {
+    display: none !important;
+}
+
+/* Tabs: the current page is green. */
+.tab {
+    display: flex;
+    justify-content: center;
+}
+.tab-current {
+    background-color: green !important;
+}
+
+/* The log out button, the discard (X) buttons and messages. */
+.signout {
+    float: right;
+    color: red !important;
+    width: 20%;
+}
+.close {
+    color: red !important;
+}
+.error {
+    color: #ff6b6b !important;
+}
+
+/* Refresh buttons, and the edit and delete icons on Net Worth. */
+.refresh-icon {
+    display: flex;
+    justify-content: center;
+    color: green;
+}
+.icon-button {
+    cursor: pointer;
+}
+.amortized {
+    color: green;
+}
+.total-row {
+    font-size: 16px;
+}

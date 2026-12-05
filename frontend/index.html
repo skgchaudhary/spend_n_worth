@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Spend Analyser</title>
+        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
+        <link rel="stylesheet" href="css/app.css">
+    </head>
+    <!-- Hidden until the session check passes; visitors who aren't logged in go to login.html. -->
+    <body hidden>
+        <div class="container" style="padding-top: 10px;">
+            <span>Hello! <span id="user_email"></span></span>
+            <form id="logout_form" method="post" style="display: inline;">
+                <button type="submit" class="form-control signout" title="Log out">
+                    <span class="glyphicon glyphicon-off"></span>
+                </button>
+            </form>
+        </div>
+        <hr>
+        <div class="container">
+            <div class="row">
+                <div class="col-xs-6">
+                    <h3 class="tab tab-current">Spendings</h3>
+                </div>
+                <div class="col-xs-6">
+                    <a href="networth.html"><h3 class="tab">Net Worth</h3></a>
+                </div>
+            </div>
+        </div>
+        <hr>
+
+        <!-- Record a spend -->
+        <div class="container">
+            <button type="button" class="form-control" id="spend_recorder_header" data-toggle="collapse" data-target="#spend_recorder_form"><strong>Record a spend</strong></button>
+            <form id="spend_recorder_form" method="post" class="collapse" style="margin: 5%;">
+                <div class="form-group">
+                    <label for="spendtimestamp"><i>When did you spend?:</i></label>
+                    <input type="datetime-local" class="form-control" id="spendtimestamp" autocomplete="off" name="spendtimestamp" required>
+                </div>
+                <div class="form-group">
+                    <label for="spendtype"><i>Type of spend:</i></label>
+                    <select class="form-control" id="spendtype" name="spendtype" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="description"><i>Describe a little:</i></label>
+                    <input type="text" class="form-control" id="description" placeholder="Describe a little" name="description" maxlength="100" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount"><i>How much did you spend?:</i></label>
+                    <input type="text" class="form-control numerical_ops" id="amount" autocomplete="off" placeholder="Amount" name="amount" required>
+                </div>
+                <div class="form-group">
+                    <label for="days"><button type="button" class="form-control" id="days_header"><i>Expense distribution days:</i></button></label>
+                    <input type="number" class="form-control" id="days" autocomplete="off" placeholder="No. of days" name="days" step="1" value="0" style="display: none;" required>
+                </div>
+                <p id="spend_message" class="error" role="alert" hidden></p>
+                <button type="submit" class="btn btn-default" id="spend_submit">Submit</button>
+            </form>
+        </div>
+        <hr>
+
+        <!-- Spends for a date range: details, summary and pie chart -->
+        <div class="container">
+            <div id="spendrecordsfilter" class="row">
+                <div class="col-xs-5">
+                    <label for="from">From:</label>
+                    <input type="date" id="from" class="form-control">
+                </div>
+                <div class="col-xs-5">
+                    <label for="to">To:</label>
+                    <input type="date" id="to" class="form-control">
+                </div>
+                <div class="col-xs-2">
+                    <label for="refresh">&nbsp;</label>
+                    <button type="button" class="form-control" id="refresh" title="Show spends for these dates">
+                        <span class="glyphicon glyphicon-refresh refresh-icon"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div id="spendrecordsdiv" class="container"></div>
+        <div id="piechart"></div>
+        <hr>
+
+        <!-- Daily and weekday totals -->
+        <div class="container">
+            <div id="totalsviews" class="row">
+                <div class="col-xs-6">
+                    <input type="radio" name="summary" id="daily_total_spends" checked> Daily Total Spends
+                </div>
+                <div class="col-xs-6">
+                    <input type="radio" name="summary" id="weekday_total_spends"> Week Day Total Spends
+                </div>
+            </div>
+            <br>
+            <div id="dailytotalspendsdiv">
+                <div id="dailytotalspendsfilter" class="row">
+                    <div class="col-xs-10">
+                        <select id="limit" class="form-control" aria-label="Period">
+                            <option value="30" selected>Last 30 days</option>
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    <div class="col-xs-2">
+                        <button type="button" class="form-control" id="refreshdailytotalspends" title="Show totals">
+                            <span class="glyphicon glyphicon-refresh refresh-icon"></span>
+                        </button>
+                    </div>
+                </div>
+                <div id="dailytotalspends" style="margin-top: 10px;"></div>
+            </div>
+        </div>
+        <hr>
+
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+        <script src="https://www.gstatic.com/charts/loader.js"></script>
+        <script src="js/api.js"></script>
+        <script src="js/spendings.js"></script>
+    </body>
+</html>

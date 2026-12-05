@@ -1,7 +1,7 @@
 <?php
 /**
  * App settings. Safe to commit: the database credentials are not here but in
- * .env (git-ignored), which bootstrap.php reads. See .env.example.
+ * backend/.env (git-ignored), which bootstrap.php reads. See .env.example.
  */
 return [
     // Log out after this many seconds without activity (default 2 hours).
@@ -14,6 +14,6 @@ return [
     'login_max_attempts_per_ip'      => 10,
     'login_max_attempts_per_account' => 5,
 
-    // true shows full error details in the browser. Keep false on a live site.
+    // true adds the full error details to API error answers. Keep false on a live site.
     'debug' => false,
 ];

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Net Worth</title>
+        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
+        <link rel="stylesheet" href="css/app.css">
+    </head>
+    <!-- Hidden until the session check passes; visitors who aren't logged in go to login.html. -->
+    <body hidden>
+        <div class="container" style="padding-top: 10px;">
+            <span>Hello! <span id="user_email"></span></span>
+            <form id="logout_form" method="post" style="display: inline;">
+                <button type="submit" class="form-control signout" title="Log out">
+                    <span class="glyphicon glyphicon-off"></span>
+                </button>
+            </form>
+        </div>
+        <hr>
+        <div class="container">
+            <div class="row">
+                <div class="col-xs-6">
+                    <a href="./"><h3 class="tab">Spendings</h3></a>
+                </div>
+                <div class="col-xs-6">
+                    <h3 class="tab tab-current">Net Worth</h3>
+                </div>
+            </div>
+        </div>
+        <hr>
+
+        <!-- Add or edit an asset -->
+        <div class="container">
+            <button type="button" class="form-control" id="networth_header">Add An Asset</button>
+            <br>
+            <form id="networth_form" method="post" style="display: none;">
+                <input type="hidden" id="networthid" name="networthid" value="">
+                <div class="form-group">
+                    <label for="name">Asset Name</label>
+                    <input type="text" class="form-control" id="name" placeholder="Describe a little" name="name" maxlength="100" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount">Amount</label>
+                    <input type="number" class="form-control" id="amount" autocomplete="off" placeholder="0.00" name="amount" step="0.01" value="" required>
+                </div>
+                <div class="form-group">
+                    <label for="percent">Yield (%)</label>
+                    <input type="number" class="form-control" id="percent" autocomplete="off" placeholder="0.00" name="percent" step="0.01" value="0.00" required>
+                </div>
+                <p id="networth_message" class="error" role="alert" hidden></p>
+                <button type="submit" class="btn btn-default" id="networth_submit">Submit</button>
+            </form>
+        </div>
+        <hr>
+
+        <!-- The list of assets and debts -->
+        <div id="networthdiv" class="container"></div>
+
+        <script src="js/api.js"></script>
+        <script src="js/networth.js"></script>
+    </body>
+</html>

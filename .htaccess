@@ -1,10 +1,20 @@
-# Always use HTTPS, so passwords and the session cookie are never sent in the clear.
 RewriteEngine On
+
+# Always use HTTPS, so passwords and the session cookie are never sent in the clear.
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://mona.zya.me%{REQUEST_URI} [R=301,L]
 
-# Never serve the credentials (.env), configuration, shared code, the SQL schema or the docs.
-<FilesMatch "^(\.env.*|config\.php|bootstrap\.php|.*\.sql(\.txt)?|.*\.md|.*\.pdf|\.git.*)$">
+# Old page addresses, from before the frontend/backend split, still work.
+RewriteRule ^index\.php$ / [R=301,L]
+RewriteRule ^networth\.php$ /networth.html [R=301,L]
+
+# The site root serves the frontend folder: / is frontend/index.html, /login.html is
+# frontend/login.html, and so on. The API stays at /backend/index.php.
+RewriteCond %{REQUEST_URI} !^/(frontend|backend)(/|$)
+RewriteRule ^(.*)$ frontend/$1 [L]
+
+# Never serve credentials, the SQL schema, docs or git files, wherever they are.
+<FilesMatch "^(\.env.*|.*\.sql(\.txt)?|.*\.md|.*\.pdf|\.git.*)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -13,3 +23,17 @@ RewriteRule ^ https://mona.zya.me%{REQUEST_URI} [R=301,L]
         Deny from all
     </IfModule>
 </FilesMatch>
+
+# Security headers for the pages; the API (backend/index.php) sends its own.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|js|css)$">
+        Header set X-Content-Type-Options "nosniff"
+        # Check for a newer copy on every visit, so an update shows straight away.
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.html$">
+        Header set X-Frame-Options "DENY"
+        Header set Referrer-Policy "same-origin"
+        Header set Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    </FilesMatch>
+</IfModule>

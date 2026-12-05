@@ -5,7 +5,7 @@ Spend n Worth is a personal web app for two things:
 - **Spendings** — record what you spend, then see it by date range, by type, by day and by weekday.
 - **Net Worth** — list what you own and owe, with the yield you expect on each.
 
-Every account sees only its own data. To install the app or add an account, see [SETUP.md](SETUP.md).
+Every account sees only its own data. To install the app or add an account, see the [setup guide](SETUP.md).
 
 > The screenshots use made-up demo data. Amounts have no currency symbol, so use whatever currency you like.
 
@@ -26,9 +26,9 @@ Every account sees only its own data. To install the app or add an account, see 
 
 ## 1. Logging in
 
-Open the site and enter your email and password, then click **Submit** or press Enter. The cursor starts in the Email box, and your browser can save and fill in your password.
+Open the site. Until you log in, it shows the login page. Enter your email and password, then click **Submit** or press Enter. The cursor starts in the Email box, and your browser can save and fill in your password. If you're already logged in, the site goes straight to the Spendings page.
 
-There is no sign-up page or change-password page: whoever runs the site creates accounts and resets passwords (see [SETUP.md](SETUP.md#managing-accounts)).
+There is no sign-up page or change-password page: whoever runs the site creates accounts and resets passwords (see [Managing accounts](SETUP.md#managing-accounts) in the setup guide).
 
 ![Login page](images/login.png)
 
@@ -97,7 +97,11 @@ With **2 or more** days, the spend:
 
 The spend is saved and the Spendings page reloads with the form closed. A spend dated today appears in the summary straight away. For an older date, pick a range that includes it (see the next section).
 
-If something is wrong with what you entered, a short message page explains it, with a **Back** link. See [Messages and what they mean](#9-messages-and-what-they-mean).
+If something is wrong with what you entered, a red message appears just above **Submit**. The form keeps what you typed, so you can correct it and submit again:
+
+![A message under the form: the description was left blank](images/record-spend-message.png)
+
+See [Messages and what they mean](#9-messages-and-what-they-mean).
 
 ## 4. Viewing spends for a date range
 
@@ -181,7 +185,7 @@ Click **Add An Asset** to open the form, and click it again to close it. Enter:
 - **Amount** — up to two decimals, negative for a debt;
 - **Yield (%)** — 0 if none.
 
-Then click **Submit**. The page reloads with the new row. The largest amount is 99,999,999.99.
+Then click **Submit**. The page reloads with the new row. The largest amount is 99,999,999.99. If a value is wrong, a red message appears above **Submit**, as on the spend form.
 
 ### Editing an asset
 
@@ -204,27 +208,33 @@ For safety, you are also logged out automatically:
 - after **2 hours** without using the app;
 - **12 hours** after logging in, even if you are still using it.
 
-When that happens, the login page says **Your session expired. Please log in again.** If the page was already open, the next refresh or discard click takes you to the login page.
+When that happens, the login page says **Your session expired. Please log in again.** If a page was already open, your next click that fetches or saves something (a refresh button, **Submit**, a discard) takes you to the login page with that message.
 
 ## 9. Messages and what they mean
 
-Problems with what you entered show on a short page with the message and a **Back** link. Login messages show in red above the login form.
+Messages show in red where the problem is:
+
+- **Login problems** show above the login form.
+- **Problems with a form** (a spend or an asset) show just above its **Submit** button. What you typed stays in the form.
+- **A section that can't load** (the summary, the totals, the net worth list) shows the message in its place. Click the section's refresh button, or reload the page, to try again.
+- **A discard or delete that fails** shows the message in a pop-up.
 
 | Message | What to do |
 |---|---|
 | Invalid email or password. | Check both and try again. |
 | Too many failed attempts. Try again in N minutes. | Wait that long. See [Logging in](#1-logging-in). |
 | Your session expired. Please log in again. | Log in again. See [Logging out and sessions](#8-logging-out-and-sessions). |
-| This form has expired. Go back, refresh the page and try again. | The page is out of date, for example because you logged out and in again in another tab. Refresh the page and resubmit. |
+| This page has expired. Refresh the page and try again. | The page is out of date, for example because you logged out and in again in another tab. Refresh the page and do it again. |
 | Enter when you spent. | Fill in **When did you spend?** |
 | Pick a type of spend from the list. | Choose a **Type of spend**. If the list is empty, ask whoever runs the site to add types. |
-| Enter a description of up to 100 characters. | Fill in **Describe a little**. |
+| Enter a description of up to 100 characters. | Fill in **Describe a little**. A description of only spaces counts as empty. |
 | Enter the amount as a number, e.g. 250 or 120.50. | Fix **How much did you spend?** |
-| Expense distribution days must be a whole number. | Enter a whole number from 0 to 36,500. |
+| Expense distribution days must be a whole number from 0 to 36500. | Fix the number in the distribution days box, or set it to 0. |
 | Pick a valid From and To date. | Fill in both dates. |
 | Enter an asset name of up to 100 characters. | Fill in **Asset Name**. |
 | Amount and yield must be numbers. | Fix **Amount** or **Yield (%)**. |
-| Asset not found. | The asset was deleted, perhaps in another tab. Go back and reload. |
+| Asset not found. | The asset was deleted, perhaps in another tab. Reload the page. |
+| Cannot reach the server. Check your connection and try again. | Your device is offline, or the site is down. Check your connection and try again. |
 | Cannot reach the database right now. Please try again later. | A problem on the server. Try again later, or tell whoever runs the site. |
 | Something went wrong. Please try again. | An unexpected error. Try again; if it keeps happening, tell whoever runs the site. |
 

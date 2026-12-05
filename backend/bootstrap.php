@@ -1,15 +1,12 @@
 <?php
 /**
- * bootstrap.php — loaded first by every entry point.
+ * bootstrap.php: shared by the API (index.php and Controller.php).
  *
- * Starts a hardened session before any output, and provides the database
- * connection, login guards, CSRF protection and HTML escaping that the
- * rest of the app relies on.
+ * Reads the settings, sends every answer as JSON, starts a hardened session, and provides
+ * the database connection, login checks, CSRF protection and input validation.
  */
 
 declare(strict_types=1);
-
-define('APP_BOOTSTRAPPED', true);
 
 /* ------------------------------------------------------------------ */
 /* Configuration                                                       */
@@ -70,7 +67,7 @@ function app_config(): array
 
     $file = __DIR__ . '/config.php';
     if (!is_file($file)) {
-        app_fail(500, 'config.php is missing.');
+        api_error(500, 'config.php is missing.');
     }
     $config = require $file;
 
@@ -90,64 +87,50 @@ function app_debug(): bool
 }
 
 /* ------------------------------------------------------------------ */
-/* Output helpers                                                      */
+/* JSON responses                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Escape a value for HTML text or a quoted attribute. */
-function e($value): string
-{
-    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
-function money($value): string
-{
-    return number_format((float) $value, 2, '.', ',');
-}
-
-function redirect(string $to): void
-{
-    header('Location: ' . $to);
-    exit;
-}
-
-/** Stop with a status code and a short, safe message. */
-function app_fail(int $status, string $message): void
+/** Send $data as the JSON answer and stop. */
+function json_out(int $status, array $data): void
 {
     if (!headers_sent()) {
         http_response_code($status);
-        header('Content-Type: text/html; charset=utf-8');
+        header('Content-Type: application/json; charset=utf-8');
     }
-    echo '<p>' . e($message) . '</p><p><a href="index.php">Back</a></p>';
+    // HEX flags: even if a browser ignored the content type, no tag or quote could break out.
+    echo json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
+}
+
+/** Stop with a status code and a short, safe message for the visitor: {"error": "..."}. */
+function api_error(int $status, string $message, array $extra = []): void
+{
+    json_out($status, ['error' => $message] + $extra);
 }
 
 /* ------------------------------------------------------------------ */
 /* Errors: log the details, never show SQL or stack traces to visitors */
 /* ------------------------------------------------------------------ */
 
-ini_set('display_errors', app_debug() ? '1' : '0');
+ini_set('display_errors', '0');   // a PHP warning in the output would break the JSON
 ini_set('log_errors', '1');
 
 set_exception_handler(function (Throwable $ex): void {
-    error_log('[personal_expense] ' . $ex);
-    if (!headers_sent()) {
-        http_response_code(500);
-        header('Content-Type: text/html; charset=utf-8');
-    }
-    echo app_debug()
-        ? '<pre>' . e((string) $ex) . '</pre>'
-        : '<p>Something went wrong. Please try again.</p><p><a href="index.php">Back</a></p>';
+    error_log('[spend_n_worth] ' . $ex);
+    $extra = app_debug() ? ['detail' => (string) $ex] : [];
+    api_error(500, 'Something went wrong. Please try again.', $extra);
 });
 
 /* ------------------------------------------------------------------ */
 /* Security headers                                                    */
 /* ------------------------------------------------------------------ */
 
-header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
-header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
-// Pages show financial data: keep them out of shared and back/forward caches.
+// API answers are data, never a page: nothing in them may run or be framed.
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+// Answers hold financial data: keep them out of shared and browser caches.
 header('Cache-Control: no-store');
 
 /* ------------------------------------------------------------------ */
@@ -165,13 +148,16 @@ function app_is_https(): bool
     return strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 }
 
+/** The session cookie's path: the backend folder, e.g. /backend/, so no other page on the site gets it. */
+function app_cookie_path(): string
+{
+    return rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
+}
+
 function app_start_session(): void
 {
     $cfg  = app_config();
     $idle = (int) ($cfg['session_idle_timeout'] ?? 7200);
-
-    // Scope the cookie to this app's folder so other apps on the domain never see it.
-    $path = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
 
     ini_set('session.use_strict_mode', '1');   // reject session IDs the server did not issue
     ini_set('session.use_only_cookies', '1');  // never accept the ID from the URL
@@ -181,7 +167,7 @@ function app_start_session(): void
     session_name('PEXSESSID');
     session_set_cookie_params([
         'lifetime' => 0,
-        'path'     => $path,
+        'path'     => app_cookie_path(),
         'secure'   => app_is_https(),
         'httponly' => true,   // JavaScript cannot read the cookie
         'samesite' => 'Lax',  // other sites cannot send it on POST requests
@@ -206,6 +192,7 @@ function app_start_session(): void
     $_SESSION['last_activity'] = $now;
 }
 
+/** A one-time message for the login page, such as "Your session expired". */
 function flash_set(string $message): void
 {
     $_SESSION['flash'] = $message;
@@ -228,22 +215,12 @@ function current_user(): ?string
     return is_string($email) && $email !== '' ? $email : null;
 }
 
-/** For pages and form posts: send visitors who are not logged in to the login page. */
-function require_login(): string
-{
-    $user = current_user();
-    if ($user === null) {
-        redirect('index.php');
-    }
-    return $user;
-}
-
-/** For background (AJAX) requests: answer 401 so the page can send the visitor to log in. */
+/** Answer 401 unless someone is logged in; the frontend then shows the login page. */
 function require_login_api(): string
 {
     $user = current_user();
     if ($user === null) {
-        app_fail(401, 'Not logged in.');
+        api_error(401, 'Not logged in.', ['message' => flash_take()]);
     }
     return $user;
 }
@@ -263,26 +240,21 @@ function logout_user(): void
 {
     $_SESSION = [];
     $params = session_get_cookie_params();
-    setcookie(session_name(), '', [
-        'expires'  => time() - 3600,
-        'path'     => $params['path'],
-        'secure'   => $params['secure'],
-        'httponly' => $params['httponly'],
-        'samesite' => $params['samesite'] ?? 'Lax',
-    ]);
+    $paths = array_unique([$params['path'], '/']); // '/' also clears a cookie from before the frontend/backend split
+    foreach ($paths as $path) {
+        setcookie(session_name(), '', [
+            'expires'  => time() - 3600,
+            'path'     => $path,
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'] ?? 'Lax',
+        ]);
+    }
     session_destroy();
 }
 
-function require_post(): void
-{
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-        header('Allow: POST');
-        app_fail(405, 'Method not allowed.');
-    }
-}
-
 /* ------------------------------------------------------------------ */
-/* CSRF                                                                */
+/* Requests and CSRF                                                   */
 /* ------------------------------------------------------------------ */
 
 function csrf_token(): string
@@ -293,19 +265,28 @@ function csrf_token(): string
     return $_SESSION['csrf_token'];
 }
 
-function csrf_field(): string
-{
-    return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
-}
-
-/** Reject a state-changing request unless it carries this session's token. */
+/** Reject a change unless it carries this session's token in the X-CSRF-Token header. */
 function csrf_verify(): void
 {
-    $sent = $_POST['csrf_token'] ?? '';
+    $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     $own  = $_SESSION['csrf_token'] ?? '';
     if (!is_string($sent) || !is_string($own) || $own === '' || !hash_equals($own, $sent)) {
-        app_fail(403, 'This form has expired. Go back, refresh the page and try again.');
+        api_error(403, 'This page has expired. Refresh the page and try again.');
     }
+}
+
+/** The JSON body of a POST, as an array. Anything other than a JSON object is refused. */
+function request_json(): array
+{
+    $type = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''));
+    if (strpos($type, 'application/json') !== 0) {
+        api_error(415, 'Send the request body as JSON.');
+    }
+    $data = json_decode((string) file_get_contents('php://input', false, null, 0, 65536), true);
+    if (!is_array($data)) {
+        api_error(400, 'The request body is not valid JSON.');
+    }
+    return $data;
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,7 +305,7 @@ function db(): PDO
         $value = $c[$key];
         // DB_PASS may be blank (some local MySQL setups have no password); the others may not.
         if ($value === null || ($value === '' && $key !== 'pass') || strpos($value, 'REPLACE_') === 0) {
-            app_fail(500, "$var is not set. Copy .env.example to .env and fill in your database details.");
+            api_error(500, "$var is not set. Copy backend/.env.example to backend/.env and fill in your database details.");
         }
     }
 
@@ -343,8 +324,8 @@ function db(): PDO
         ]);
     } catch (PDOException $ex) {
         // The message names the host and user but never the password; keep it in the log only.
-        error_log('[personal_expense] Database connection failed: ' . $ex->getMessage());
-        app_fail(503, 'Cannot reach the database right now. Please try again later.');
+        error_log('[spend_n_worth] Database connection failed: ' . $ex->getMessage());
+        api_error(503, 'Cannot reach the database right now. Please try again later.');
     }
     return $pdo;
 }
@@ -352,6 +333,15 @@ function db(): PDO
 /* ------------------------------------------------------------------ */
 /* Input validation                                                    */
 /* ------------------------------------------------------------------ */
+
+/** JSON numbers arrive as int or float; treat them like the same text typed in a form. */
+function input_string($value): ?string
+{
+    if (is_int($value) || is_float($value)) {
+        return (string) $value;
+    }
+    return is_string($value) ? $value : null;
+}
 
 /** A string of 1..$max characters, or null. */
 function input_text($value, int $max): ?string
@@ -369,7 +359,8 @@ function input_text($value, int $max): ?string
  */
 function input_amount($value, bool $allowNegative = false): ?string
 {
-    if (!is_string($value)) {
+    $value = input_string($value);
+    if ($value === null) {
         return null;
     }
     $value = str_replace([' ', ','], '', $value);
@@ -388,10 +379,8 @@ function input_amount($value, bool $allowNegative = false): ?string
 
 function input_int($value, int $min, int $max): ?int
 {
-    if (is_int($value)) {
-        $value = (string) $value;
-    }
-    if (!is_string($value) || preg_match('/^-?\d{1,10}$/', $value) !== 1) {
+    $value = is_float($value) ? null : input_string($value);
+    if ($value === null || preg_match('/^-?\d{1,10}$/', $value) !== 1) {
         return null;
     }
     $int = (int) $value;
@@ -423,6 +412,8 @@ function input_datetime($value): ?string
     return null;
 }
 
-/* ------------------------------------------------------------------ */
-
-app_start_session();
+/** Round money for the answer, so the frontend never shows float noise such as 0.30000000000000004. */
+function money_value($value): float
+{
+    return round((float) $value, 2);
+}

@@ -1,3 +1,5 @@
+-- Spend n Worth database schema. Run once in a new MySQL/MariaDB database (see docs/SETUP.md).
+
 CREATE TABLE spendtype (
     name VARCHAR(100),
     PRIMARY KEY(name),

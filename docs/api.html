@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<!-- Built from API.md by build-html.js. Edit the Markdown, then run: node docs/build-html.js -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="dark">
+        <title>Spend n Worth — API reference</title>
+        <link rel="stylesheet" href="docs.css">
+    </head>
+    <body>
+        <header class="topbar">
+            <nav>
+            <a class="brand" href="index.html">Spend <span>n</span> Worth</a>
+            <a class="page" href="index.html">User guide</a>
+            <a class="page" href="setup.html">Setup</a>
+            <a class="page" href="api.html" aria-current="page">API</a>
+            </nav>
+        </header>
+        <main>
+<h1 id="spend-n-worth--api-reference">Spend n Worth — API reference<a class="anchor" href="#spend-n-worth--api-reference" aria-label="Link to this section">#</a></h1>
+<p>The backend is a small JSON API that the frontend's pages call. This page describes every endpoint, for anyone changing the app or writing another client. For how the app is put together, see <a href="setup.html#how-the-app-is-built">How the app is built</a> in the setup guide.</p>
+<h2 id="contents">Contents<a class="anchor" href="#contents" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="#calling-the-api">Calling the API</a></li>
+<li><a href="#errors">Errors</a></li>
+<li><a href="#session-and-login">Session and login</a>: <code>session</code>, <code>login</code>, <code>logout</code></li>
+<li><a href="#spends">Spends</a>: <code>spend-types</code>, <code>spends</code> (list and record), <code>spends/discard</code></li>
+<li><a href="#totals">Totals</a>: <code>totals/daily</code>, <code>totals/weekday</code></li>
+<li><a href="#net-worth">Net worth</a>: <code>networth</code> (list and save), <code>networth/delete</code></li>
+<li><a href="#summary-table">Summary table</a></li>
+</ul>
+<h2 id="calling-the-api">Calling the API<a class="anchor" href="#calling-the-api" aria-label="Link to this section">#</a></h2>
+<p>Every endpoint is reached through one address, with the endpoint's name in <code>route</code>:</p>
+<pre><code>GET  /backend/index.php?route=&lt;route&gt;&amp;&lt;parameters&gt;
+POST /backend/index.php?route=&lt;route&gt;</code></pre>
+<ul>
+<li><strong>GET</strong> requests read data. Their parameters go in the query string.</li>
+<li><p><strong>POST</strong> requests change data. They need:</p>
+<ul>
+<li>a JSON object as the body, with <code>Content-Type: application/json</code>;</li>
+<li>the session's CSRF token in an <code>X-CSRF-Token</code> header (get it from <a href="#get-session"><code>session</code></a>).</li>
+</ul></li>
+<li><strong>Every answer is JSON</strong>, sent with <code>Cache-Control: no-store</code>.</li>
+<li><strong>The session</strong> is a cookie, <code>PEXSESSID</code>, set by the backend and limited to <code>/backend/</code>. Browsers send it by themselves; other clients must keep it between requests.</li>
+<li><strong>Endpoints marked &quot;login needed&quot;</strong> answer <code>401</code> when nobody is logged in.</li>
+</ul>
+<p>For example, recording a spend with <code>curl</code>, using a cookie jar and the token from <code>session</code>:</p>
+<pre><code class="language-sh">curl -c jar -b jar 'https://&lt;domain&gt;/backend/index.php?route=session'
+# → {&quot;loggedIn&quot;:false,&quot;email&quot;:null,&quot;csrfToken&quot;:&quot;9f2c…&quot;,&quot;message&quot;:null}
+
+curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 9f2c…' \
+     -d '{&quot;email&quot;:&quot;you@example.com&quot;,&quot;password&quot;:&quot;…&quot;}' \
+     'https://&lt;domain&gt;/backend/index.php?route=login'
+# → {&quot;email&quot;:&quot;you@example.com&quot;,&quot;csrfToken&quot;:&quot;41ab…&quot;}   (a new token after login)
+
+curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…' \
+     -d '{&quot;spendtimestamp&quot;:&quot;2026-12-05T13:10&quot;,&quot;spendtype&quot;:&quot;Restaurant&quot;,&quot;description&quot;:&quot;Lunch&quot;,&quot;amount&quot;:&quot;450+120.50&quot;,&quot;days&quot;:&quot;0&quot;}' \
+     'https://&lt;domain&gt;/backend/index.php?route=spends'
+# → {&quot;id&quot;:42}</code></pre>
+<h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this section">#</a></h2>
+<p>An error answers with an HTTP error status and a message that is safe to show to the user:</p>
+<pre><code class="language-json">{&quot;error&quot;: &quot;Pick a valid From and To date.&quot;}</code></pre>
+<table>
+<thead><tr><th>Status</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>400</code></td><td>A parameter or field is missing or wrong. The message says which, in the words the app shows under its forms.</td></tr>
+<tr><td><code>401</code></td><td>Not logged in, the session expired, or a failed login. When a session has just expired, the answer also has <code>&quot;message&quot;: &quot;Your session expired. Please log in again.&quot;</code> for the login page.</td></tr>
+<tr><td><code>403</code></td><td>The <code>X-CSRF-Token</code> header is missing or doesn't match the session: &quot;This page has expired. Refresh the page and try again.&quot;</td></tr>
+<tr><td><code>404</code></td><td>An unknown route (&quot;Unknown endpoint.&quot;), or an asset that isn't the user's (&quot;Asset not found.&quot;).</td></tr>
+<tr><td><code>405</code></td><td>The route exists, but not with this method. The <code>Allow</code> header lists the methods it takes.</td></tr>
+<tr><td><code>415</code></td><td>A POST whose body isn't sent as JSON.</td></tr>
+<tr><td><code>429</code></td><td>Logins from this network are paused after too many failures.</td></tr>
+<tr><td><code>500</code></td><td>An unexpected error: &quot;Something went wrong. Please try again.&quot; With <code>debug</code> on in <code>config.php</code>, the answer also has a <code>detail</code> field.</td></tr>
+<tr><td><code>503</code></td><td>The database can't be reached: &quot;Cannot reach the database right now. Please try again later.&quot;</td></tr>
+</tbody>
+</table>
+<p>The order of checks is: route, then login (<code>401</code>), then CSRF token (<code>403</code>), then body format (<code>415</code>, <code>400</code>), then the endpoint's own checks.</p>
+<h2 id="session-and-login">Session and login<a class="anchor" href="#session-and-login" aria-label="Link to this section">#</a></h2>
+<h3 id="get-session">GET session<a class="anchor" href="#get-session" aria-label="Link to this section">#</a></h3>
+<p>Who is logged in, and the CSRF token for changes. Every page calls this first. No login needed.</p>
+<pre><code class="language-json">{&quot;loggedIn&quot;: true, &quot;email&quot;: &quot;you@example.com&quot;, &quot;csrfToken&quot;: &quot;41ab…&quot;, &quot;message&quot;: null}</code></pre>
+<ul>
+<li><code>csrfToken</code>: 64 hexadecimal characters. It stays the same for the whole session and changes at login.</li>
+<li><code>message</code>: a one-time message for the login page, such as &quot;Your session expired. Please log in again.&quot;, or <code>null</code>. It is returned once, then cleared.</li>
+</ul>
+<h3 id="post-login">POST login<a class="anchor" href="#post-login" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{&quot;email&quot;: &quot;you@example.com&quot;, &quot;password&quot;: &quot;…&quot;}</code>. No login needed, but the token from <code>session</code> is.</p>
+<ul>
+<li><strong>200:</strong> <code>{&quot;email&quot;: &quot;you@example.com&quot;, &quot;csrfToken&quot;: &quot;…&quot;}</code>. The session ID and the token are new. Use the new token from now on.</li>
+<li><strong>401</strong> &quot;Invalid email or password.&quot; for a wrong password, an unknown email or a malformed email: the message never says which.</li>
+<li><strong>429</strong> &quot;Too many failed attempts. Try again in 15 minutes.&quot; after 5 failures for that email, or 10 for any emails, from the same IP address within 15 minutes. The limits are in <code>config.php</code>.</li>
+</ul>
+<p>A user whose stored password is still plain text is logged in once and the password is replaced with a hash. A successful login clears that email's failed attempts from that IP address. When someone is already logged in, <code>login</code> changes nothing and returns the current email.</p>
+<h3 id="post-logout">POST logout<a class="anchor" href="#post-logout" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{}</code>. Login needed. Ends the session on the server and clears the cookie. <strong>200:</strong> <code>{&quot;ok&quot;: true}</code>.</p>
+<h2 id="spends">Spends<a class="anchor" href="#spends" aria-label="Link to this section">#</a></h2>
+<h3 id="get-spend-types">GET spend-types<a class="anchor" href="#get-spend-types" aria-label="Link to this section">#</a></h3>
+<p>The types for the <strong>Type of spend</strong> list, in alphabetical order. Login needed.</p>
+<pre><code class="language-json">{&quot;types&quot;: [&quot;Apparels&quot;, &quot;Grocery&quot;, &quot;Gym Commute&quot;, &quot;Restaurant&quot;]}</code></pre>
+<h3 id="get-spends">GET spends<a class="anchor" href="#get-spends" aria-label="Link to this section">#</a></h3>
+<p>Parameters: <code>from</code> and <code>to</code>, both dates as <code>YYYY-MM-DD</code>. Both days are included. Login needed.</p>
+<pre><code class="language-json">{
+  &quot;from&quot;: &quot;2026-11-06&quot;,
+  &quot;to&quot;: &quot;2026-12-05&quot;,
+  &quot;details&quot;: [
+    {&quot;id&quot;: 41, &quot;weekday&quot;: &quot;Sat&quot;, &quot;when&quot;: &quot;2026-12-05 18:30:00&quot;, &quot;type&quot;: &quot;Supplement&quot;,
+     &quot;description&quot;: &quot;Whey protein 1 kg&quot;, &quot;amount&quot;: &quot;1899.00&quot;}
+  ],
+  &quot;summary&quot;: [{&quot;type&quot;: &quot;Apparels&quot;, &quot;amount&quot;: 4298}, {&quot;type&quot;: &quot;Grocery&quot;, &quot;amount&quot;: 7036.9}],
+  &quot;total&quot;: 39173.9
+}</code></pre>
+<ul>
+<li><code>details</code>: the spends in the range, newest first. Discarded spends (amount 0) are left out, and so are spends with 2 or more distribution days. <code>amount</code> is a string with two decimals, exactly as stored.</li>
+<li><code>summary</code>: the total per type, in alphabetical order. Spends with 2 or more distribution days are left out. A type whose only spends in the range were discarded is listed with <code>0</code>.</li>
+<li><code>total</code>: the sum of the summary.</li>
+<li><strong>400</strong> &quot;Pick a valid From and To date.&quot; when either date is missing or isn't a real date.</li>
+</ul>
+<h3 id="post-spends">POST spends<a class="anchor" href="#post-spends" aria-label="Link to this section">#</a></h3>
+<p>Records a spend. Login needed.</p>
+<table>
+<thead><tr><th>Field</th><th>Rules</th><th>Message when wrong</th></tr></thead>
+<tbody>
+<tr><td><code>spendtimestamp</code></td><td><code>YYYY-MM-DDTHH:MM</code>, as a <code>datetime-local</code> box sends it. <code>YYYY-MM-DD HH:MM[:SS]</code> works too.</td><td>Enter when you spent.</td></tr>
+<tr><td><code>description</code></td><td>1 to 100 characters after trimming spaces.</td><td>Enter a description of up to 100 characters.</td></tr>
+<tr><td><code>amount</code></td><td>A number with up to 99,999,999.99, or a sum such as <code>&quot;120+35.50&quot;</code>, which is added up. Commas and spaces are ignored. No negative amounts.</td><td>Enter the amount as a number, e.g. 250 or 120.50.</td></tr>
+<tr><td><code>days</code></td><td>Optional, default 0. A whole number from 0 to 36500. With 2 or more, the spend is also stored in <code>spendrecordsperiod</code>.</td><td>Expense distribution days must be a whole number from 0 to 36500.</td></tr>
+<tr><td><code>spendtype</code></td><td>One of the names from <code>spend-types</code>.</td><td>Pick a type of spend from the list.</td></tr>
+</tbody>
+</table>
+<p>The fields are checked in that order, and the first problem is reported. Numbers may be sent as JSON numbers or as text. <strong>200:</strong> <code>{&quot;id&quot;: 42}</code>.</p>
+<h3 id="post-spendsdiscard">POST spends/discard<a class="anchor" href="#post-spendsdiscard" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{&quot;id&quot;: 42}</code>. Login needed. Sets the spend's amount to 0 and its description to &quot;discarded&quot;. The row is kept.</p>
+<ul>
+<li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>, also when the id isn't one of the user's spends. Another account's spend never changes.</li>
+<li><strong>400</strong> &quot;Invalid record.&quot; when <code>id</code> isn't a positive whole number.</li>
+</ul>
+<h2 id="totals">Totals<a class="anchor" href="#totals" aria-label="Link to this section">#</a></h2>
+<h3 id="get-totalsdaily">GET totals/daily<a class="anchor" href="#get-totalsdaily" aria-label="Link to this section">#</a></h3>
+<p>Parameter: <code>limit</code>, either a number of days from 1 to 36500 or <code>all</code>. Login needed.</p>
+<pre><code class="language-json">{&quot;rows&quot;: [{&quot;label&quot;: &quot;2026-12-05&quot;, &quot;amount&quot;: 3169.5}, {&quot;label&quot;: &quot;2026-12-04&quot;, &quot;amount&quot;: 1490.75}],
+ &quot;total&quot;: 4660.25, &quot;average&quot;: 2330.13}</code></pre>
+<ul>
+<li><code>rows</code>: one per day that has spends, newest first, at most <code>limit</code> rows.</li>
+<li><strong>Every spend counts</strong>, including spends with distribution days (in full, on their date) and discarded spends (as 0).</li>
+<li><code>average</code> is the total divided by the number of rows, so days with no spends don't lower it.</li>
+<li><strong>400</strong> &quot;Invalid limit.&quot; for any other <code>limit</code>.</li>
+</ul>
+<h3 id="get-totalsweekday">GET totals/weekday<a class="anchor" href="#get-totalsweekday" aria-label="Link to this section">#</a></h3>
+<p>Parameter: <code>limit</code>, as above. With at most seven rows, it makes no difference in practice. Login needed.</p>
+<pre><code class="language-json">{&quot;rows&quot;: [{&quot;label&quot;: &quot;Sunday&quot;, &quot;amount&quot;: 8989}, {&quot;label&quot;: &quot;Saturday&quot;, &quot;amount&quot;: 5608.5}],
+ &quot;total&quot;: 39173.9, &quot;average&quot;: 5596.27}</code></pre>
+<p>One row per day of the week that has spends, ordered Sunday, Saturday, Friday … Monday, over every spend the user has.</p>
+<h2 id="net-worth">Net worth<a class="anchor" href="#net-worth" aria-label="Link to this section">#</a></h2>
+<h3 id="get-networth">GET networth<a class="anchor" href="#get-networth" aria-label="Link to this section">#</a></h3>
+<p>Every asset and debt of the user, in the order they were added. Login needed.</p>
+<pre><code class="language-json">{
+  &quot;assets&quot;: [
+    {&quot;id&quot;: 2, &quot;name&quot;: &quot;Fixed deposit&quot;, &quot;amount&quot;: &quot;500000.00&quot;, &quot;percent&quot;: &quot;7.10&quot;, &quot;amortized&quot;: 535500},
+    {&quot;id&quot;: 5, &quot;name&quot;: &quot;Car loan&quot;, &quot;amount&quot;: &quot;-280000.00&quot;, &quot;percent&quot;: &quot;9.00&quot;, &quot;amortized&quot;: -305200}
+  ],
+  &quot;total&quot;: 940000, &quot;amortization&quot;: 1009450, &quot;profit&quot;: 69450
+}</code></pre>
+<ul>
+<li><code>amount</code> and <code>percent</code> are strings with two decimals, exactly as stored. <code>percent</code> is <code>&quot;0.00&quot;</code> when no yield was saved.</li>
+<li><code>amortized</code> is the amount plus its yield: <code>amount × (1 + percent / 100)</code>.</li>
+<li><code>total</code> is the sum of the amounts, <code>amortization</code> the sum of the <code>amortized</code> values, and <code>profit</code> is <code>amortization − total</code>.</li>
+</ul>
+<h3 id="post-networth">POST networth<a class="anchor" href="#post-networth" aria-label="Link to this section">#</a></h3>
+<p>Adds an asset, or changes one. Login needed.</p>
+<table>
+<thead><tr><th>Field</th><th>Rules</th><th>Message when wrong</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>Empty or left out to add. The asset's id to change it.</td><td>Asset not found. (404, when the id isn't one of the user's assets)</td></tr>
+<tr><td><code>name</code></td><td>1 to 100 characters after trimming spaces.</td><td>Enter an asset name of up to 100 characters.</td></tr>
+<tr><td><code>amount</code></td><td>A number, negative for a debt, up to 99,999,999.99 either way. A sum such as <code>&quot;500+20&quot;</code> is added up.</td><td>Amount and yield must be numbers.</td></tr>
+<tr><td><code>percent</code></td><td>The yield, a number that may be negative. Default 0.</td><td>Amount and yield must be numbers.</td></tr>
+</tbody>
+</table>
+<p><strong>200:</strong> <code>{&quot;id&quot;: 7}</code>, the new or changed asset's id.</p>
+<h3 id="post-networthdelete">POST networth/delete<a class="anchor" href="#post-networthdelete" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{&quot;id&quot;: 7}</code>. Login needed. Deletes the asset and its yield, permanently.</p>
+<ul>
+<li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>, also when the id isn't one of the user's assets. Another account's asset never changes.</li>
+<li><strong>400</strong> &quot;Invalid asset.&quot; when <code>id</code> isn't a positive whole number.</li>
+</ul>
+<h2 id="summary-table">Summary table<a class="anchor" href="#summary-table" aria-label="Link to this section">#</a></h2>
+<table>
+<thead><tr><th>Method</th><th>Route</th><th>Login</th><th>Body or parameters</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>session</code></td><td>no</td><td></td><td><code>loggedIn</code>, <code>email</code>, <code>csrfToken</code>, <code>message</code></td></tr>
+<tr><td>POST</td><td><code>login</code></td><td>no</td><td><code>email</code>, <code>password</code></td><td><code>email</code>, <code>csrfToken</code></td></tr>
+<tr><td>POST</td><td><code>logout</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
+<tr><td>GET</td><td><code>spend-types</code></td><td>yes</td><td></td><td><code>types</code></td></tr>
+<tr><td>GET</td><td><code>spends</code></td><td>yes</td><td><code>from</code>, <code>to</code></td><td><code>details</code>, <code>summary</code>, <code>total</code></td></tr>
+<tr><td>POST</td><td><code>spends</code></td><td>yes</td><td><code>spendtimestamp</code>, <code>spendtype</code>, <code>description</code>, <code>amount</code>, <code>days</code></td><td><code>id</code></td></tr>
+<tr><td>POST</td><td><code>spends/discard</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
+<tr><td>GET</td><td><code>totals/daily</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
+<tr><td>GET</td><td><code>totals/weekday</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
+<tr><td>GET</td><td><code>networth</code></td><td>yes</td><td></td><td><code>assets</code>, <code>total</code>, <code>amortization</code>, <code>profit</code></td></tr>
+<tr><td>POST</td><td><code>networth</code></td><td>yes</td><td><code>id</code>, <code>name</code>, <code>amount</code>, <code>percent</code></td><td><code>id</code></td></tr>
+<tr><td>POST</td><td><code>networth/delete</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
+</tbody>
+</table>
+<p>The route table is at the top of <code>backend/index.php</code>, and each route's code is the matching method in <code>backend/Controller.php</code>.</p>
+        </main>
+        <footer>Built from <a href="API.md">API.md</a>. The Markdown files are the source of these pages.</footer>
+    </body>
+</html>

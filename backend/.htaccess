@@ -1,0 +1,16 @@
+# Only index.php (the API) may be requested from the web. Everything else in this folder is
+# read by PHP only: .env (the database credentials), config.php, bootstrap.php,
+# Controller.php and schema.sql.
+<IfModule mod_authz_core.c>
+    Require all denied
+    <Files "index.php">
+        Require all granted
+    </Files>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+    <Files "index.php">
+        Allow from all
+    </Files>
+</IfModule>

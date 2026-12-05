@@ -1,0 +1,199 @@
+/* Dark theme for the HTML docs (index.html, setup.html, api.html), built by build-html.js. */
+:root {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #9198a1;
+    --link: #58a6ff;
+    --accent: #2ea043;
+    --note: #1f6feb;
+    --code-bg: #1c2128;
+}
+* {
+    box-sizing: border-box;
+}
+html {
+    scroll-padding-top: 4.5rem; /* headings aren't hidden under the top bar when following a link */
+}
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+a {
+    color: var(--link);
+    text-decoration: none;
+}
+a:hover {
+    text-decoration: underline;
+}
+
+/* Top bar with the three pages */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: rgba(13, 17, 23, 0.95);
+    border-bottom: 1px solid var(--border);
+}
+.topbar nav {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.25rem;
+}
+.topbar .brand {
+    color: var(--text);
+    font-weight: 700;
+    margin-right: auto;
+}
+.topbar .brand span {
+    color: var(--accent);
+}
+.topbar a.page {
+    color: var(--muted);
+    padding: 0.2rem 0;
+    border-bottom: 2px solid transparent;
+}
+.topbar a.page:hover {
+    color: var(--text);
+    text-decoration: none;
+}
+.topbar a.page[aria-current="page"] {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+}
+
+/* The document */
+main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1.5rem 1.5rem 3rem;
+}
+h1, h2, h3, h4 {
+    line-height: 1.25;
+    margin: 2rem 0 1rem;
+}
+h1 {
+    font-size: 2rem;
+    margin-top: 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+}
+h2 {
+    font-size: 1.5rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--border);
+}
+h3 {
+    font-size: 1.2rem;
+}
+h1 a.anchor, h2 a.anchor, h3 a.anchor, h4 a.anchor {
+    color: var(--muted);
+    margin-left: 0.4rem;
+    font-size: 0.8em;
+    opacity: 0;
+}
+h1:hover a.anchor, h2:hover a.anchor, h3:hover a.anchor, h4:hover a.anchor {
+    opacity: 1;
+}
+p, ul, ol, table, pre, blockquote {
+    margin: 0 0 1rem;
+}
+ul, ol {
+    padding-left: 1.6rem;
+}
+li + li {
+    margin-top: 0.25rem;
+}
+li > ul, li > ol, li > pre {
+    margin-top: 0.4rem;
+}
+strong {
+    color: #f0f6fc;
+}
+hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 2rem 0;
+}
+
+/* Code */
+code {
+    font: 0.875em ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.1em 0.35em;
+}
+pre {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    line-height: 1.45;
+}
+pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 0.85em;
+}
+
+/* Tables */
+table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+th, td {
+    border: 1px solid var(--border);
+    padding: 0.45rem 0.8rem;
+    text-align: left;
+    vertical-align: top;
+}
+th {
+    background: var(--panel);
+}
+tr:nth-child(even) td {
+    background: rgba(110, 118, 129, 0.08);
+}
+
+/* Notes and pictures */
+blockquote {
+    border-left: 4px solid var(--note);
+    background: rgba(31, 111, 235, 0.08);
+    padding: 0.6rem 1rem;
+    border-radius: 0 6px 6px 0;
+    color: var(--text);
+}
+blockquote p:last-child {
+    margin-bottom: 0;
+}
+img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 0.5rem 0;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+footer {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1rem 1.5rem 2rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+}
