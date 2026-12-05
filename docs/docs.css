@@ -205,6 +205,13 @@ p[align="center"] img {
     box-shadow: none;
     margin: 0;
 }
+/* The Made in India badge at the end of each page: its corners are drawn in the image */
+p[align="center"]:last-child {
+    margin: 3rem 0 0;
+}
+p[align="center"] img[alt="Made in India"] {
+    border-radius: 0;
+}
 
 footer {
     max-width: 960px;

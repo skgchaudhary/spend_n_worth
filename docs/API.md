@@ -235,3 +235,5 @@ Body: `{"id": 7}`. Login needed. Deletes the asset and its yield, permanently.
 | POST | `networth/delete` | yes | `id` | `ok` |
 
 The route table is at the top of `backend/index.php`, and each route's code is the matching method in `backend/Controller.php`.
+
+<p align="center"><img src="images/made-in-india.png" alt="Made in India" width="178"></p>

@@ -248,3 +248,5 @@ Messages show in red where the problem is:
 - **Password guessing** is slowed by pausing logins after repeated failures, as described in [Logging in](#1-logging-in).
 - **Forms** carry a one-time token, so another website can't submit them while you are logged in.
 - **Logging out** and the automatic time limits end the session on the server, so an old session can't be reused.
+
+<p align="center"><img src="images/made-in-india.png" alt="Made in India" width="178"></p>

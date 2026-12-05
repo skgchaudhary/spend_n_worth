@@ -336,3 +336,5 @@ The top-level `.htaccess`:
 `backend/.htaccess` refuses every file in `backend/` except `index.php`.
 
 Both use Apache 2.4 and Apache 2.2 syntax, so they work on either.
+
+<p align="center"><img src="images/made-in-india.png" alt="Made in India" width="178"></p>
