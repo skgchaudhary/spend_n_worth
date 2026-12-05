@@ -1,0 +1,4 @@
+# Database credentials: never commit. Copy .env.example to .env instead.
+.env
+.env.*
+!.env.example
