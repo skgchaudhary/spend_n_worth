@@ -4,19 +4,23 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Spend Analyser</title>
+        <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+        <link rel="icon" href="images/icon-192.png" sizes="192x192" type="image/png">
+        <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
         <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
         <link rel="stylesheet" href="css/app.css">
     </head>
     <!-- Hidden until the session check passes; visitors who aren't logged in go to login.html. -->
     <body hidden>
-        <div class="container" style="padding-top: 10px;">
-            <span>Hello! <span id="user_email"></span></span>
-            <form id="logout_form" method="post" style="display: inline;">
+        <header class="container app-header">
+            <a href="./" class="brand"><img src="images/logo.png" alt="Spend n Worth" class="logo" width="347" height="56"></a>
+            <span class="greeting">Hello! <span id="user_email"></span></span>
+            <form id="logout_form" method="post">
                 <button type="submit" class="form-control signout" title="Log out">
                     <span class="glyphicon glyphicon-off"></span>
                 </button>
             </form>
-        </div>
+        </header>
         <hr>
         <div class="container">
             <div class="row">

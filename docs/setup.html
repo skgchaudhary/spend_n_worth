@@ -6,18 +6,20 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="dark">
         <title>Spend n Worth — setup and maintenance</title>
+        <link rel="icon" href="images/favicon.png" type="image/png">
         <link rel="stylesheet" href="docs.css">
     </head>
     <body>
         <header class="topbar">
             <nav>
-            <a class="brand" href="index.html">Spend <span>n</span> Worth</a>
+            <a class="brand" href="index.html"><img src="images/logo.png" alt="Spend n Worth" width="173" height="28"></a>
             <a class="page" href="index.html">User guide</a>
             <a class="page" href="setup.html" aria-current="page">Setup</a>
             <a class="page" href="api.html">API</a>
             </nav>
         </header>
         <main>
+<p align="center"><img src="images/logo-banner.png" alt="Spend n Worth" width="640"></p>
 <h1 id="spend-n-worth--setup-and-maintenance">Spend n Worth — setup and maintenance<a class="anchor" href="#spend-n-worth--setup-and-maintenance" aria-label="Link to this section">#</a></h1>
 <p>This guide is for whoever installs and runs the app. For how to use it, see the <a href="index.html">user guide</a>. For the backend's endpoints, see the <a href="api.html">API reference</a>.</p>
 <h2 id="contents">Contents<a class="anchor" href="#contents" aria-label="Link to this section">#</a></h2>
@@ -69,9 +71,10 @@
 <li><strong>Set your domain.</strong> Line 5 of <code>.htaccess</code> redirects every plain-HTTP visit to <code>https://mona.zya.me</code>. Change it to your own domain.</li>
 <li><p><strong>Upload</strong> to the site's web folder (<code>htdocs</code> or <code>public_html</code>), preferably over FTP with TLS (FTPS), keeping the folders:</p>
 <pre><code>.htaccess
-frontend/   index.html  login.html  networth.html
+frontend/   index.html  login.html  networth.html  favicon.ico
             css/app.css
             js/api.js  js/login.js  js/spendings.js  js/networth.js
+            images/logo.png  images/icon-192.png  images/apple-touch-icon.png
 backend/    .htaccess  .env  index.php  Controller.php  bootstrap.php  config.php</code></pre>
 <p>Don't upload <code>docs/</code>, <code>tests/</code>, <code>dev-router.php</code>, <code>backend/.env.example</code>, <code>backend/schema.sql</code> or <code>.gitignore</code>: the site doesn't need them. Never upload <code>.git/</code>, which holds the whole history.</p></li>
 <li><strong>Log in</strong> at <code>https://&lt;your-domain&gt;/</code>. Your password is replaced with a secure hash on this first login.</li>
@@ -226,6 +229,8 @@ fi</code></pre>
 <tr><td><code>frontend/login.html</code></td><td>The login page.</td></tr>
 <tr><td><code>frontend/networth.html</code></td><td>The Net Worth page.</td></tr>
 <tr><td><code>frontend/css/app.css</code></td><td>The dark theme, on top of Bootstrap 3.</td></tr>
+<tr><td><code>frontend/images/logo.png</code></td><td>The Spend n Worth logo at the top left of the Spendings and Net Worth pages. Its lettering is light, for a dark background.</td></tr>
+<tr><td><code>frontend/favicon.ico</code>, <code>frontend/images/icon-192.png</code>, <code>frontend/images/apple-touch-icon.png</code></td><td>The श्री icon: in browser tabs and bookmarks, and on a phone's home screen.</td></tr>
 <tr><td><code>frontend/js/api.js</code></td><td>Shared by every page: calls the API, sends the CSRF token, goes to the login page when the session ends, and small helpers for building tables safely and formatting amounts.</td></tr>
 <tr><td><code>frontend/js/login.js</code></td><td>The login page's script.</td></tr>
 <tr><td><code>frontend/js/spendings.js</code></td><td>The Spendings page's script: the spend form and the amount box, the date range, the summary and pie chart, the details and discarding, and the daily and weekday totals.</td></tr>
@@ -239,7 +244,7 @@ fi</code></pre>
 <tr><td><code>backend/schema.sql</code></td><td>The database tables.</td></tr>
 <tr><td><code>dev-router.php</code></td><td>For running the app with PHP's built-in server on your own computer. Never uploaded.</td></tr>
 <tr><td><code>tests/api-test.sh</code></td><td>The API and site tests. See <a href="#testing">Testing</a>.</td></tr>
-<tr><td><code>docs/</code></td><td>This documentation: the Markdown files, and the same pages with a dark theme (<code>index.html</code>, <code>setup.html</code>, <code>api.html</code>) to open in any browser. After editing the Markdown, rebuild them with <code>node docs/build-html.js</code>.</td></tr>
+<tr><td><code>docs/</code></td><td>This documentation: the Markdown files, and the same pages with a dark theme (<code>index.html</code>, <code>setup.html</code>, <code>api.html</code>) to open in any browser. After editing the Markdown, rebuild them with <code>node docs/build-html.js</code>. <code>docs/images/</code> holds the screenshots, the logo (<code>logo.png</code>, and <code>logo-banner.png</code>, the logo on a dark panel so it reads on GitHub's light theme too) and the favicon.</td></tr>
 </tbody>
 </table>
 <h3 id="how-a-page-works">How a page works<a class="anchor" href="#how-a-page-works" aria-label="Link to this section">#</a></h3>

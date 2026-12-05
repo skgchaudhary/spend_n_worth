@@ -49,12 +49,16 @@ a:hover {
     gap: 0.25rem 1.25rem;
 }
 .topbar .brand {
-    color: var(--text);
-    font-weight: 700;
     margin-right: auto;
 }
-.topbar .brand span {
-    color: var(--accent);
+.topbar .brand img {
+    display: block;
+    height: 28px;
+    width: auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 .topbar a.page {
     color: var(--muted);
@@ -187,6 +191,19 @@ img {
     border-radius: 8px;
     margin: 0.5rem 0;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* The logo banner at the top of each page (the Markdown's centred image) */
+p[align="center"] {
+    text-align: center;
+    margin: 0.5rem 0 1.5rem;
+}
+p[align="center"] img {
+    display: inline-block;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: none;
+    margin: 0;
 }
 
 footer {

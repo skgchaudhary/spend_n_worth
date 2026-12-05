@@ -7,7 +7,8 @@
  * README.md -> index.html, SETUP.md -> setup.html, API.md -> api.html, all styled by docs.css.
  * The Markdown files are the source: edit them, then run this again. No packages needed.
  * It understands the Markdown these docs use: headings, paragraphs, bold, italics, inline
- * code, links, images, nested lists, tables, block quotes, code blocks and rules.
+ * code, links, images, nested lists, tables, block quotes, code blocks and rules. A line that starts
+ * with an HTML tag, such as the centred logo at the top of each file, is copied over as it is.
  */
 "use strict";
 
@@ -70,7 +71,8 @@ function inline(text) {
 const LIST = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 const indentOf = (line) => line.match(/^\s*/)[0].length;
 const isBlank = (line) => /^\s*$/.test(line);
-const startsBlock = (line) => /^(#{1,6}\s|```|>|\||---+\s*$)/.test(line) || LIST.test(line);
+const RAW_HTML = /^<(p|div|picture|img)\b/i;
+const startsBlock = (line) => /^(#{1,6}\s|```|>|\||---+\s*$)/.test(line) || LIST.test(line) || RAW_HTML.test(line);
 
 function blocks(lines, used) {
     const html = [];
@@ -93,6 +95,12 @@ function blocks(lines, used) {
             const id = slug(m[2], used);
             html.push(`<h${level} id="${id}">${inline(m[2])}<a class="anchor" href="#${id}" aria-label="Link to this section">#</a></h${level}>`);
             i++;
+        } else if (RAW_HTML.test(line)) {
+            const raw = [];
+            while (i < lines.length && !isBlank(lines[i])) {
+                raw.push(lines[i++]);
+            }
+            html.push(raw.join("\n"));
         } else if (/^---+\s*$/.test(line)) {
             html.push("<hr>");
             i++;
@@ -175,12 +183,13 @@ function page(p) {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="dark">
         <title>${esc(title)}</title>
+        <link rel="icon" href="images/favicon.png" type="image/png">
         <link rel="stylesheet" href="docs.css">
     </head>
     <body>
         <header class="topbar">
             <nav>
-            <a class="brand" href="index.html">Spend <span>n</span> Worth</a>
+            <a class="brand" href="index.html"><img src="images/logo.png" alt="Spend n Worth" width="173" height="28"></a>
             ${nav}
             </nav>
         </header>

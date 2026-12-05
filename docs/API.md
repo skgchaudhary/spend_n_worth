@@ -1,3 +1,5 @@
+<p align="center"><img src="images/logo-banner.png" alt="Spend n Worth" width="640"></p>
+
 # Spend n Worth — API reference
 
 The backend is a small JSON API that the frontend's pages call. This page describes every endpoint, for anyone changing the app or writing another client. For how the app is put together, see [How the app is built](SETUP.md#how-the-app-is-built) in the setup guide.

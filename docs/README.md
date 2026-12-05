@@ -1,3 +1,5 @@
+<p align="center"><img src="images/logo-banner.png" alt="Spend n Worth" width="640"></p>
+
 # Spend n Worth — user guide
 
 Spend n Worth is a personal web app for two things:
@@ -43,7 +45,7 @@ Wait for the number of minutes shown, then try again. A successful login clears 
 
 After logging in you land on **Spendings**. From top to bottom:
 
-- **Header** — "Hello!" with your email, and the red power button that logs you out.
+- **Header** — the Spend n Worth logo on the left (click it to come back to Spendings), "Hello!" with your email in the middle, and the red power button that logs you out on the right.
 - **Tabs** — **Spendings** (green, the current page) and **Net Worth**. Click a tab to switch pages.
 - **Record a spend** — opens the form for adding a spend.
 - **From / To** — the date range for the summary, the pie chart and the spend details.
@@ -158,7 +160,7 @@ How much you spend on each day of the week, Sunday first, across all your spends
 
 ## 7. Net Worth
 
-Click **Net Worth** in the tabs; **Spendings** takes you back. The list of assets loads by itself.
+Click **Net Worth** in the tabs; **Spendings**, or the logo, takes you back. The list of assets loads by itself.
 
 ![Net Worth page](images/networth.png)
 

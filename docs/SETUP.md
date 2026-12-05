@@ -1,3 +1,5 @@
+<p align="center"><img src="images/logo-banner.png" alt="Spend n Worth" width="640"></p>
+
 # Spend n Worth — setup and maintenance
 
 This guide is for whoever installs and runs the app. For how to use it, see the [user guide](README.md). For the backend's endpoints, see the [API reference](API.md).
@@ -60,9 +62,10 @@ These steps suit a typical shared host with phpMyAdmin and FTP.
 7. **Upload** to the site's web folder (`htdocs` or `public_html`), preferably over FTP with TLS (FTPS), keeping the folders:
    ```
    .htaccess
-   frontend/   index.html  login.html  networth.html
+   frontend/   index.html  login.html  networth.html  favicon.ico
                css/app.css
                js/api.js  js/login.js  js/spendings.js  js/networth.js
+               images/logo.png  images/icon-192.png  images/apple-touch-icon.png
    backend/    .htaccess  .env  index.php  Controller.php  bootstrap.php  config.php
    ```
    Don't upload `docs/`, `tests/`, `dev-router.php`, `backend/.env.example`, `backend/schema.sql` or `.gitignore`: the site doesn't need them. Never upload `.git/`, which holds the whole history.
@@ -264,6 +267,8 @@ Git hooks aren't pushed to GitHub, so set this up again on each computer you wor
 | `frontend/login.html` | The login page. |
 | `frontend/networth.html` | The Net Worth page. |
 | `frontend/css/app.css` | The dark theme, on top of Bootstrap 3. |
+| `frontend/images/logo.png` | The Spend n Worth logo at the top left of the Spendings and Net Worth pages. Its lettering is light, for a dark background. |
+| `frontend/favicon.ico`, `frontend/images/icon-192.png`, `frontend/images/apple-touch-icon.png` | The श्री icon: in browser tabs and bookmarks, and on a phone's home screen. |
 | `frontend/js/api.js` | Shared by every page: calls the API, sends the CSRF token, goes to the login page when the session ends, and small helpers for building tables safely and formatting amounts. |
 | `frontend/js/login.js` | The login page's script. |
 | `frontend/js/spendings.js` | The Spendings page's script: the spend form and the amount box, the date range, the summary and pie chart, the details and discarding, and the daily and weekday totals. |
@@ -277,7 +282,7 @@ Git hooks aren't pushed to GitHub, so set this up again on each computer you wor
 | `backend/schema.sql` | The database tables. |
 | `dev-router.php` | For running the app with PHP's built-in server on your own computer. Never uploaded. |
 | `tests/api-test.sh` | The API and site tests. See [Testing](#testing). |
-| `docs/` | This documentation: the Markdown files, and the same pages with a dark theme (`index.html`, `setup.html`, `api.html`) to open in any browser. After editing the Markdown, rebuild them with `node docs/build-html.js`. |
+| `docs/` | This documentation: the Markdown files, and the same pages with a dark theme (`index.html`, `setup.html`, `api.html`) to open in any browser. After editing the Markdown, rebuild them with `node docs/build-html.js`. `docs/images/` holds the screenshots, the logo (`logo.png`, and `logo-banner.png`, the logo on a dark panel so it reads on GitHub's light theme too) and the favicon. |
 
 ### How a page works
 

@@ -109,6 +109,12 @@ for page in /login.html /networth.html /index.html /frontend/ /frontend/login.ht
     is "$page is served" "$(site "$page")" 200
 done
 grep -qi '^content-type: text/javascript\|^content-type: application/javascript' "$TMP/site.hdr"; ok $? "scripts are served as JavaScript"
+for img in /favicon.ico /images/logo.png /images/icon-192.png /images/apple-touch-icon.png; do
+    is "$img is served" "$(site "$img")" 200
+    grep -qi '^content-type: image/' "$TMP/site.hdr"; ok $? "$img is served as an image"
+done
+grep -q 'src="images/logo.png"' <(site / >/dev/null; cat "$TMP/site"); ok $? "the Spendings page shows the logo"
+grep -q 'rel="icon" href="favicon.ico"' <(site /login.html >/dev/null; cat "$TMP/site"); ok $? "pages link the favicon"
 site /login.html >/dev/null
 grep -qi "^x-frame-options: DENY" "$TMP/site.hdr"; ok $? "pages send X-Frame-Options: DENY"
 grep -qi "^content-security-policy: .*frame-ancestors 'none'" "$TMP/site.hdr"; ok $? "pages send a Content-Security-Policy"
