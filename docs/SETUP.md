@@ -327,7 +327,7 @@ Deleting an account deletes its spends and net worth rows. Deleting a spend type
 
 The top-level `.htaccess`:
 
-- redirects every plain-HTTP request to `https://<domain>` (line 5);
+- redirects every plain-HTTP request to `https://<domain>` (lines 3–10). It also trusts the `X-Forwarded-Proto` and `CF-Visitor` headers, so a host or Cloudflare proxy that handles HTTPS in front of the server doesn't cause a redirect loop;
 - redirects the old `/index.php` and `/networth.php` addresses to `/` and `/networth.html`;
 - serves the `frontend/` folder at the site root, while `/backend/` stays as it is;
 - never serves `.env` and any `.env.*`, `*.sql` and `*.sql.txt`, `*.md`, `*.pdf`, or `.git*` files, in any folder;

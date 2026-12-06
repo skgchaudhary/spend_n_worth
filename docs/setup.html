@@ -291,7 +291,7 @@ fi</code></pre>
 <h3 id="web-server-rules-htaccess">Web server rules (.htaccess)<a class="anchor" href="#web-server-rules-htaccess" aria-label="Link to this section">#</a></h3>
 <p>The top-level <code>.htaccess</code>:</p>
 <ul>
-<li>redirects every plain-HTTP request to <code>https://&lt;domain&gt;</code> (line 5);</li>
+<li>redirects every plain-HTTP request to <code>https://&lt;domain&gt;</code> (lines 3–10). It also trusts the <code>X-Forwarded-Proto</code> and <code>CF-Visitor</code> headers, so a host or Cloudflare proxy that handles HTTPS in front of the server doesn't cause a redirect loop;</li>
 <li>redirects the old <code>/index.php</code> and <code>/networth.php</code> addresses to <code>/</code> and <code>/networth.html</code>;</li>
 <li>serves the <code>frontend/</code> folder at the site root, while <code>/backend/</code> stays as it is;</li>
 <li>never serves <code>.env</code> and any <code>.env.*</code>, <code>*.sql</code> and <code>*.sql.txt</code>, <code>*.md</code>, <code>*.pdf</code>, or <code>.git*</code> files, in any folder;</li>

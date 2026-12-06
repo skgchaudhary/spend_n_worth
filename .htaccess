@@ -1,7 +1,12 @@
 RewriteEngine On
 
 # Always use HTTPS, so passwords and the session cookie are never sent in the clear.
+# A request counts as HTTPS if Apache has it as HTTPS, or if a proxy in front of the
+# server (the host's or Cloudflare's) says the visitor used HTTPS. Without the proxy
+# checks, such a host would redirect HTTPS visits to themselves, forever.
 RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteCond %{HTTP:CF-Visitor} !https [NC]
 RewriteRule ^ https://mona.zya.me%{REQUEST_URI} [R=301,L]
 
 # Old page addresses, from before the frontend/backend split, still work.
