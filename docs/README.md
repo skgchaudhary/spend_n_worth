@@ -119,15 +119,15 @@ Pick **From** and **To** dates, then click the green refresh button next to them
 
 ## 5. Spend details and discarding a spend
 
-Click **Show Spend Details** to list every spend in the range, newest first. Click it again to hide the list. Each row shows:
+The **Show Spend Details** bar shows how many spends the range has and their total, even while the list is closed. Click it to list every spend in the range, newest first; the bar then reads **Hide Spend Details**, and clicking it again closes the list. Each row shows:
 
 - the weekday (Mon, Tue, …), date and time;
 - the type, the description and the amount;
-- a red **X** for discarding it.
+- a red trash icon for discarding it.
 
 ![Spend details with discard buttons](images/spend-details.png)
 
-To remove a spend you recorded by mistake, click its **X**. The browser asks "Are you sure you want to discard this spending entry?"; click **OK** to go ahead, or **Cancel** to keep it. The list then refreshes by itself.
+To remove a spend you recorded by mistake, click its trash icon. The browser asks "Are you sure you want to discard this spending entry?"; click **OK** to go ahead, or **Cancel** to keep it. The list then refreshes by itself and stays open.
 
 A discarded spend:
 

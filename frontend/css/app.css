@@ -95,3 +95,145 @@ h1, h2, h3, h4, h5 {
 .total-row {
     font-size: 16px;
 }
+
+/* Line icons (spendings.js draws them as SVG in the text colour). */
+.line-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/*
+ * Spend Details: a header showing the number of spends and their total, which opens the list.
+ * The backgrounds and colours need !important to beat the black and white on every button above.
+ */
+.spend-details {
+    margin: 20px 0;
+}
+.spend-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background-color: #121212 !important;
+    border: 1px solid #444;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    text-align: left;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.spend-toggle:hover {
+    background-color: #1c1c1c !important;
+    border-color: #777;
+}
+.spend-toggle:focus-visible {
+    outline: 2px solid #777;
+    outline-offset: 2px;
+}
+.spend-toggle-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.spend-toggle-count {
+    font-size: 13px;
+    color: #9a9a9a;
+}
+.spend-toggle-total {
+    white-space: nowrap;
+}
+.spend-toggle .chevron {
+    transition: transform 0.2s ease;
+}
+.spend-toggle[aria-expanded="true"] .chevron {
+    transform: rotate(180deg);
+}
+
+/* The list slides open: the grid row grows from 0 to the table's height. */
+.spend-details-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden; /* so the discard buttons can't be tabbed to while it's closed */
+    transition: grid-template-rows 0.25s ease, visibility 0.25s;
+}
+.spend-details-panel.open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+.spend-details-panel > div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.spend-details-table {
+    margin: 8px 0 0;
+}
+.spend-details-table > thead > tr > th,
+.spend-details-table > tbody > tr > td {
+    padding: 10px 8px;
+    border-top: 0;
+    border-bottom: 1px solid #222;
+    text-align: left;
+    vertical-align: top;
+}
+.spend-details-table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+.spend-details-table .spend-when {
+    font-size: 12px;
+    line-height: 1.35;
+    color: #bbb;
+    white-space: nowrap;
+}
+.spend-details-table .spend-amount {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.spend-details-table .spend-discard-cell {
+    width: 1%;
+    padding-left: 0;
+    padding-right: 8px;
+}
+.spend-discard {
+    display: inline-flex;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background-color: transparent !important;
+    color: #b0504d !important;
+    cursor: pointer;
+    transition: color 0.2s ease, background-color 0.2s ease;
+}
+.spend-discard .line-icon {
+    width: 16px;
+    height: 16px;
+}
+.spend-discard:hover,
+.spend-discard:focus-visible {
+    background-color: #2a1414 !important;
+    color: #ff6b6b !important;
+    outline: none;
+}
+@media (max-width: 767px) {
+    .spend-details-table > thead > tr > th,
+    .spend-details-table > tbody > tr > td {
+        padding: 8px 4px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .spend-toggle,
+    .spend-toggle .chevron,
+    .spend-details-panel {
+        transition: none;
+    }
+}

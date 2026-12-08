@@ -140,24 +140,12 @@ async function getSpendRecords() {
         return;
     }
 
-    const detailRows = data.details.map((r) => h("tr", { id: "spend_" + r.id },
-        h("td", null, r.weekday, h("br"), r.when),
-        h("td", null, r.type),
-        h("td", null, r.description),
-        h("td", { align: "right" }, r.amount),
-        h("th", null, h("button", { type: "button", class: "form-control close", title: "Discard", onclick: () => discardSpendRecord(r.id) }, "X"))
-    ));
     const summaryRows = data.summary.map((r) => h("tr", null,
         h("td", null, r.type),
         h("td", { align: "right" }, money(r.amount))
     ));
     container.replaceChildren(
-        h("br"),
-        h("button", { type: "button", class: "form-control", "data-toggle": "collapse", "data-target": "#spend_detail" }, h("strong", null, "Show Spend Details")),
-        h("table", { class: "table table-bordered collapse", id: "spend_detail" }, h("tbody", null,
-            h("tr", null, h("th", null, "When"), h("th", null, "Spend Type"), h("th", null, "Description"), h("th", null, "Amount"), h("th")),
-            detailRows
-        )),
+        spendDetails(data),
         h("h3", null, "Spend Summary"),
         h("table", { class: "table table-bordered", id: "spend_summary" }, h("tbody", null,
             h("tr", null, h("th", null, "Spend Type"), h("th", null, "Amount")),
@@ -166,6 +154,85 @@ async function getSpendRecords() {
         ))
     );
     drawChart(data.summary);
+}
+
+// Whether Spend Details is open. Kept across refreshes, so discarding a spend doesn't close the list.
+let spendDetailsOpen = false;
+
+/**
+ * Spend Details: a header button with the number of spends and their total, which opens and
+ * closes the list of spends under it.
+ */
+function spendDetails(data) {
+    const count = data.details.length;
+    const label = h("strong");
+    const toggle = h("button", { type: "button", class: "spend-toggle", "aria-controls": "spend_detail" },
+        icon("receipt"),
+        h("span", { class: "spend-toggle-text" },
+            label,
+            h("span", { class: "spend-toggle-count" }, count + (count === 1 ? " transaction" : " transactions"))
+        ),
+        h("strong", { class: "spend-toggle-total" }, "₹" + money(data.total)),
+        icon("chevron")
+    );
+    const rows = data.details.map((r) => {
+        const [date, time] = r.when.split(" "); // "2026-12-08 15:33:00"
+        return h("tr", { id: "spend_" + r.id },
+            h("td", { class: "spend-when" }, r.weekday, h("br"), date, h("br"), (time || "").slice(0, 5)),
+            h("td", null, r.type),
+            h("td", null, r.description),
+            h("td", { class: "spend-amount" }, r.amount),
+            h("td", { class: "spend-discard-cell" }, h("button", {
+                type: "button",
+                class: "spend-discard",
+                title: "Discard",
+                "aria-label": "Discard " + r.description,
+                onclick: () => discardSpendRecord(r.id)
+            }, icon("trash")))
+        );
+    });
+    const panel = h("div", { class: "spend-details-panel", id: "spend_detail" }, h("div", null,
+        h("table", { class: "table spend-details-table" },
+            h("thead", null, h("tr", null,
+                h("th", null, "When"), h("th", null, "Spend Type"), h("th", null, "Description"),
+                h("th", { class: "spend-amount" }, "Amount"), h("th", null, h("span", { class: "sr-only" }, "Discard"))
+            )),
+            h("tbody", null, rows)
+        )
+    ));
+
+    function setOpen(open) {
+        spendDetailsOpen = open;
+        label.textContent = (open ? "Hide" : "Show") + " Spend Details";
+        toggle.setAttribute("aria-expanded", String(open));
+        panel.classList.toggle("open", open);
+    }
+    toggle.addEventListener("click", () => setOpen(!spendDetailsOpen));
+    setOpen(spendDetailsOpen);
+    return h("div", { class: "spend-details" }, toggle, panel);
+}
+
+// Line icons on a 24x24 grid, drawn in the text colour.
+const ICON_PATHS = {
+    receipt: ["M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z", "M9 8h6", "M9 12h6", "M9 16h3"],
+    chevron: ["M6 9l6 6 6-6"],
+    trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"]
+};
+
+/** An SVG icon. h() can't make it: SVG elements need their own namespace. */
+function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "line-icon " + name);
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    ICON_PATHS[name].forEach((d) => {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d);
+        svg.append(path);
+    });
+    return svg;
 }
 
 function drawChart(summary) {
