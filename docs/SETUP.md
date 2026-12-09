@@ -188,6 +188,10 @@ DELETE FROM spendtype WHERE name = 'Random';
 - **`backend/.env`:** it stays on the server between updates. Upload it again only when the database credentials change.
 - **New tables:** if a change adds a table to `backend/schema.sql`, run that `CREATE TABLE` in phpMyAdmin too. The exception is `login_attempts`, which the app creates itself if it is missing.
 - **Updating from a version that accepted plain-text passwords** (before December 2026): those versions replaced a plain-text password with a hash at that person's next login. This one refuses it instead. Before uploading, run the plain-text check in [Managing accounts](#managing-accounts) and reset every password it lists.
+- **Updating from a version with expense distribution days** (before December 2026): spends that had 2 or more distribution days become ordinary spends, so they now show in the Spend Summary, the pie chart and Spend Details on their date. After uploading the new files (not before, or the old pages fail), remove the old table:
+  ```sql
+  DROP TABLE IF EXISTS spendrecordsperiod;
+  ```
 - **Browsers pick up changes straight away:** `.htaccess` tells them to check for a newer copy of the pages, styles and scripts on every visit.
 - **Check afterwards:** open the site and log in. Then confirm that `https://<your-domain>/backend/.env` and `https://<your-domain>/backend/config.php` show an error, not their contents.
 
@@ -318,7 +322,6 @@ Git hooks aren't pushed to GitHub, so set this up again on each computer you wor
 | `users` | One row per account: email (the key) and password hash. |
 | `spendtype` | The spend categories, shared by all accounts. |
 | `spendrecords` | One row per spend: when, type, description, amount, account. A discarded spend has amount 0 and description "discarded". |
-| `spendrecordsperiod` | Distribution days for a spend, stored only when 2 or more. |
 | `networth` | One row per asset or debt: name, amount, account. |
 | `networthyield` | The yield percent for each `networth` row. |
 | `login_attempts` | Recent failed logins, for throttling. Rows older than a day are removed. The app creates this table if it is missing. |

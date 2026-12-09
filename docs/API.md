@@ -44,7 +44,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 9f2c…
 # → {"email":"you@example.com","csrfToken":"41ab…"}   (a new token after login)
 
 curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…' \
-     -d '{"spendtimestamp":"2026-12-05T13:10","spendtype":"Restaurant","description":"Lunch","amount":"450+120.50","days":"0"}' \
+     -d '{"spendtimestamp":"2026-12-05T13:10","spendtype":"Restaurant","description":"Lunch","amount":"450+120.50"}' \
      'https://<domain>/backend/index.php?route=spends'
 # → {"id":42}
 ```
@@ -126,8 +126,8 @@ Parameters: `from` and `to`, both dates as `YYYY-MM-DD`. Both days are included.
 }
 ```
 
-- `details`: the spends in the range, newest first. Discarded spends (amount 0) are left out, and so are spends with 2 or more distribution days. `amount` is a string with two decimals, exactly as stored.
-- `summary`: the total per type, in alphabetical order. Spends with 2 or more distribution days are left out. A type whose only spends in the range were discarded is listed with `0`.
+- `details`: the spends in the range, newest first. Discarded spends (amount 0) are left out. `amount` is a string with two decimals, exactly as stored.
+- `summary`: the total per type, in alphabetical order. A type whose only spends in the range were discarded is listed with `0`.
 - `total`: the sum of the summary.
 - `locked`, `unlockedFor`: see [Hidden numbers](#hidden-numbers). While the numbers are hidden, every `amount` and the `total` are left out; the rest is the same.
 - **400** "Pick a valid From and To date." when either date is missing or isn't a real date.
@@ -141,7 +141,6 @@ Records a spend. Login needed.
 | `spendtimestamp` | `YYYY-MM-DDTHH:MM`, as a `datetime-local` box sends it. `YYYY-MM-DD HH:MM[:SS]` works too. | Enter when you spent. |
 | `description` | 1 to 100 characters after trimming spaces. | Enter a description of up to 100 characters. |
 | `amount` | A number with up to 99,999,999.99, or a sum such as `"120+35.50"`, which is added up. Commas and spaces are ignored. No negative amounts. | Enter the amount as a number, e.g. 250 or 120.50. |
-| `days` | Optional, default 0. A whole number from 0 to 36500. With 2 or more, the spend is also stored in `spendrecordsperiod`. | Expense distribution days must be a whole number from 0 to 36500. |
 | `spendtype` | One of the names from `spend-types`. | Pick a type of spend from the list. |
 
 The fields are checked in that order, and the first problem is reported. Numbers may be sent as JSON numbers or as text. **200:** `{"id": 42}`.
@@ -167,7 +166,7 @@ Parameter: `limit`, either a number of days from 1 to 36500 or `all`. Login need
 While the numbers are [hidden](#hidden-numbers), the rows have only their `label`, and `total` and `average` are left out: `{"locked": true, "rows": [{"label": "2026-12-05"}, {"label": "2026-12-04"}]}`.
 
 - `rows`: one per day that has spends, newest first, at most `limit` rows.
-- **Every spend counts**, including spends with distribution days (in full, on their date) and discarded spends (as 0).
+- **Every spend counts**, including discarded spends (as 0).
 - `average` is the total divided by the number of rows, so days with no spends don't lower it.
 - **400** "Invalid limit." for any other `limit`.
 
@@ -264,7 +263,7 @@ No body needed. Login needed. Hides the numbers again before their time is up.
 | POST | `logout` | yes | | `ok` |
 | GET | `spend-types` | yes | | `types` |
 | GET | `spends` | yes | `from`, `to` | `locked`, `details`, `summary`; while shown also `unlockedFor`, `total` |
-| POST | `spends` | yes | `spendtimestamp`, `spendtype`, `description`, `amount`, `days` | `id` |
+| POST | `spends` | yes | `spendtimestamp`, `spendtype`, `description`, `amount` | `id` |
 | POST | `spends/discard` | yes | `id` | `ok` |
 | GET | `totals/daily` | yes | `limit` | `locked`, `rows`; while shown also `unlockedFor`, `total`, `average` |
 | GET | `totals/weekday` | yes | `limit` | `locked`, `rows`; while shown also `unlockedFor`, `total`, `average` |

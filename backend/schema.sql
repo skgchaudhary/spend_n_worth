@@ -58,11 +58,3 @@ CREATE TABLE networthyield (
     INDEX(networthid),
     CONSTRAINT fk_networthid_nwy FOREIGN KEY(networthid) REFERENCES networth(id) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
-
-CREATE TABLE spendrecordsperiod (
-    spendrecordsid INTEGER UNSIGNED NOT NULL,
-    days INTEGER UNSIGNED NOT NULL,
-    PRIMARY KEY(spendrecordsid),
-    INDEX(spendrecordsid),
-    CONSTRAINT fk_spendrecordsid_srp FOREIGN KEY(spendrecordsid) REFERENCES spendrecords(id) ON UPDATE CASCADE ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;

@@ -67,17 +67,6 @@ function setUpSpendForm() {
     const form = document.getElementById("spend_recorder_form");
     const message = document.getElementById("spend_message");
     const submit = document.getElementById("spend_submit");
-    const days = document.getElementById("days");
-
-    // The distribution days box is hidden until its button is clicked; hiding it keeps its value.
-    document.getElementById("days_header").addEventListener("click", () => {
-        if (days.style.display === "none") {
-            days.style.display = "";
-            days.focus();
-        } else {
-            days.style.display = "none";
-        }
-    });
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -88,8 +77,7 @@ function setUpSpendForm() {
                 spendtimestamp: document.getElementById("spendtimestamp").value,
                 spendtype: document.getElementById("spendtype").value,
                 description: document.getElementById("description").value,
-                amount: document.getElementById("amount").value,
-                days: days.value
+                amount: document.getElementById("amount").value
             });
         } catch (e) {
             showFormMessage(message, e.message);

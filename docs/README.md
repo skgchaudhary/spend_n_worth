@@ -80,9 +80,8 @@ Click **Record a spend** to open the form, and click it again to close it. Fill 
 | **Type of spend** | A category from the list, such as Grocery or Restaurant. The list is in alphabetical order, and whoever runs the site sets it up. |
 | **Describe a little** | A short note. The box stops at 100 characters. |
 | **How much did you spend?** | The amount. See the rules below. |
-| **Expense distribution days** | Optional, and hidden until you click the button. See below. |
 
-All fields except distribution days are required: the form won't submit with one empty.
+All fields are required: the form won't submit with one empty.
 
 ### The amount box
 
@@ -92,20 +91,7 @@ All fields except distribution days are required: the form won't submit with one
 - **Mistakes.** If the amount doesn't make sense, such as `1.2.3` or `100+`, it is left as typed and the form won't submit. It asks for an amount like `250` or `120+35.50`.
 - **Limit.** The largest amount is 99,999,999.99.
 
-![The total worked out, with the distribution days box open](images/record-spend-days.png)
-
-### Expense distribution days
-
-This is for a cost that covers a period, such as 30 days of gym membership. Click **Expense distribution days** to show the box, then enter the number of days, a whole number from 0 to 36,500.
-
-With **2 or more** days, the spend:
-
-- is **left out of** the Spend Summary, the pie chart and Spend Details;
-- **still counts** in Daily and Week Day Total Spends.
-
-0 or 1 means an ordinary spend.
-
-> **Note:** clicking the button again hides the box but keeps the number in it, and that number is still saved. To go back to an ordinary spend, set the box to 0 before hiding it.
+![The total worked out after leaving the amount box](images/record-spend-total.png)
 
 ### After Submit
 
@@ -162,7 +148,6 @@ One row per day on which you spent, newest first, with the date and that day's t
 - **Last 30 days** shows the 30 most recent days that have spends. Days with no spends are skipped, so this can reach further back than a month.
 - **All** shows every day.
 - **Total** is the sum of the rows. **Overall Average** is the average per day shown, so days with no spends don't pull it down.
-- Spends with distribution days are included here, in full, on their spend date.
 
 ![Daily Total Spends](images/daily-totals.png)
 
@@ -249,7 +234,6 @@ Messages show in red where the problem is:
 | Pick a type of spend from the list. | Choose a **Type of spend**. If the list is empty, ask whoever runs the site to add types. |
 | Enter a description of up to 100 characters. | Fill in **Describe a little**. A description of only spaces counts as empty. |
 | Enter the amount as a number, e.g. 250 or 120.50. | Fix **How much did you spend?** |
-| Expense distribution days must be a whole number from 0 to 36500. | Fix the number in the distribution days box, or set it to 0. |
 | Pick a valid From and To date. | Fill in both dates. |
 | Enter an asset name of up to 100 characters. | Fill in **Asset Name**. |
 | Amount and yield must be numbers. | Fix **Amount** or **Yield (%)**. |

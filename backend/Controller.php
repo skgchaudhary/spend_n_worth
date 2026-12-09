@@ -108,8 +108,7 @@ final class Controller
 
     /**
      * GET spends?from=Y-m-d&to=Y-m-d: for the date range (both days included), the spends
-     * newest first and the total per type. Spends spread over 2 or more days are left out,
-     * and discarded spends (amount 0) are left out of the details.
+     * newest first and the total per type. Discarded spends (amount 0) are left out of the details.
      * The amounts and the total are sent only while the numbers are shown (POST unlock).
      */
     public function listSpends(array $in): array
@@ -129,7 +128,6 @@ final class Controller
                     WHERE user = :user
                         AND DATE(spendtimestamp) BETWEEN :from AND :to
                         AND amount > 0.00
-                        AND id NOT IN (SELECT spendrecordsid FROM spendrecordsperiod)
                             ORDER BY spendtimestamp DESC, id DESC
         ");
         $stmt->execute($params);
@@ -153,7 +151,6 @@ final class Controller
                 FROM spendrecords
                     WHERE user = :user
                         AND DATE(spendtimestamp) BETWEEN :from AND :to
-                        AND id NOT IN (SELECT spendrecordsid FROM spendrecordsperiod)
                             GROUP BY spendtype
                                 ORDER BY spendtype
         ');
@@ -177,9 +174,8 @@ final class Controller
     }
 
     /**
-     * POST spends {spendtimestamp, spendtype, description, amount, days}. The amount may be a
-     * sum such as "120+35.50". With 2 or more distribution days the spend is also recorded in
-     * spendrecordsperiod.
+     * POST spends {spendtimestamp, spendtype, description, amount}. The amount may be a sum such
+     * as "120+35.50". Any other field, such as "days" from an older copy of the page, is ignored.
      */
     public function createSpend(array $in): array
     {
@@ -187,7 +183,6 @@ final class Controller
         $spendtype      = input_text($in['spendtype'] ?? null, 100);
         $description    = input_text($in['description'] ?? null, 100);
         $amount         = input_amount($in['amount'] ?? null);
-        $days           = input_int($in['days'] ?? '0', 0, 36500);
 
         if ($spendtimestamp === null) {
             api_error(400, 'Enter when you spent.');
@@ -198,9 +193,6 @@ final class Controller
         if ($amount === null) {
             api_error(400, 'Enter the amount as a number, e.g. 250 or 120.50.');
         }
-        if ($days === null) {
-            api_error(400, 'Expense distribution days must be a whole number from 0 to 36500.');
-        }
         $pdo  = db();
         $stmt = $pdo->prepare('SELECT 1 FROM spendtype WHERE name = :name');
         $stmt->execute([':name' => (string) $spendtype]);
@@ -208,7 +200,6 @@ final class Controller
             api_error(400, 'Pick a type of spend from the list.');
         }
 
-        $pdo->beginTransaction();
         $stmt = $pdo->prepare('
             INSERT INTO spendrecords(spendtimestamp, spendtype, description, amount, user)
                 VALUES(:spendtimestamp, :spendtype, :description, :amount, :user)
@@ -220,13 +211,7 @@ final class Controller
             ':amount'         => $amount,
             ':user'           => $this->user,
         ]);
-        $id = (int) $pdo->lastInsertId();
-        if ($days > 1) {
-            $stmt = $pdo->prepare('INSERT INTO spendrecordsperiod(spendrecordsid, days) VALUES(:id, :days)');
-            $stmt->execute([':id' => $id, ':days' => $days]);
-        }
-        $pdo->commit();
-        return ['id' => $id];
+        return ['id' => (int) $pdo->lastInsertId()];
     }
 
     /**
@@ -250,7 +235,7 @@ final class Controller
 
     /**
      * GET totals/daily?limit=30|all: the total per day that has spends, newest first, with the
-     * sum and the average per day shown. Every spend counts, including spread ones.
+     * sum and the average per day shown.
      */
     public function dailyTotals(array $in): array
     {

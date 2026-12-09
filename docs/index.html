@@ -83,10 +83,9 @@
 <tr><td><strong>Type of spend</strong></td><td>A category from the list, such as Grocery or Restaurant. The list is in alphabetical order, and whoever runs the site sets it up.</td></tr>
 <tr><td><strong>Describe a little</strong></td><td>A short note. The box stops at 100 characters.</td></tr>
 <tr><td><strong>How much did you spend?</strong></td><td>The amount. See the rules below.</td></tr>
-<tr><td><strong>Expense distribution days</strong></td><td>Optional, and hidden until you click the button. See below.</td></tr>
 </tbody>
 </table>
-<p>All fields except distribution days are required: the form won't submit with one empty.</p>
+<p>All fields are required: the form won't submit with one empty.</p>
 <h3 id="the-amount-box">The amount box<a class="anchor" href="#the-amount-box" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Allowed characters.</strong> Only digits, <code>.</code> and <code>+</code> can be typed. Anything else is dropped as you type or paste: pasting <code>1,250.75</code> gives <code>1250.75</code>.</li>
@@ -95,16 +94,7 @@
 <li><strong>Mistakes.</strong> If the amount doesn't make sense, such as <code>1.2.3</code> or <code>100+</code>, it is left as typed and the form won't submit. It asks for an amount like <code>250</code> or <code>120+35.50</code>.</li>
 <li><strong>Limit.</strong> The largest amount is 99,999,999.99.</li>
 </ul>
-<p><img src="images/record-spend-days.png" alt="The total worked out, with the distribution days box open" loading="lazy"></p>
-<h3 id="expense-distribution-days">Expense distribution days<a class="anchor" href="#expense-distribution-days" aria-label="Link to this section">#</a></h3>
-<p>This is for a cost that covers a period, such as 30 days of gym membership. Click <strong>Expense distribution days</strong> to show the box, then enter the number of days, a whole number from 0 to 36,500.</p>
-<p>With <strong>2 or more</strong> days, the spend:</p>
-<ul>
-<li>is <strong>left out of</strong> the Spend Summary, the pie chart and Spend Details;</li>
-<li><strong>still counts</strong> in Daily and Week Day Total Spends.</li>
-</ul>
-<p>0 or 1 means an ordinary spend.</p>
-<blockquote><p><strong>Note:</strong> clicking the button again hides the box but keeps the number in it, and that number is still saved. To go back to an ordinary spend, set the box to 0 before hiding it.</p></blockquote>
+<p><img src="images/record-spend-total.png" alt="The total worked out after leaving the amount box" loading="lazy"></p>
 <h3 id="after-submit">After Submit<a class="anchor" href="#after-submit" aria-label="Link to this section">#</a></h3>
 <p>The spend is saved and the Spendings page reloads with the form closed. A spend dated today appears in the summary straight away. For an older date, pick a range that includes it (see the next section).</p>
 <p>If something is wrong with what you entered, a red message appears just above <strong>Submit</strong>. The form keeps what you typed, so you can correct it and submit again:</p>
@@ -146,7 +136,6 @@
 <li><strong>Last 30 days</strong> shows the 30 most recent days that have spends. Days with no spends are skipped, so this can reach further back than a month.</li>
 <li><strong>All</strong> shows every day.</li>
 <li><strong>Total</strong> is the sum of the rows. <strong>Overall Average</strong> is the average per day shown, so days with no spends don't pull it down.</li>
-<li>Spends with distribution days are included here, in full, on their spend date.</li>
 </ul>
 <p><img src="images/daily-totals.png" alt="Daily Total Spends" loading="lazy"></p>
 <h3 id="week-day-total-spends">Week Day Total Spends<a class="anchor" href="#week-day-total-spends" aria-label="Link to this section">#</a></h3>
@@ -214,7 +203,6 @@
 <tr><td>Pick a type of spend from the list.</td><td>Choose a <strong>Type of spend</strong>. If the list is empty, ask whoever runs the site to add types.</td></tr>
 <tr><td>Enter a description of up to 100 characters.</td><td>Fill in <strong>Describe a little</strong>. A description of only spaces counts as empty.</td></tr>
 <tr><td>Enter the amount as a number, e.g. 250 or 120.50.</td><td>Fix <strong>How much did you spend?</strong></td></tr>
-<tr><td>Expense distribution days must be a whole number from 0 to 36500.</td><td>Fix the number in the distribution days box, or set it to 0.</td></tr>
 <tr><td>Pick a valid From and To date.</td><td>Fill in both dates.</td></tr>
 <tr><td>Enter an asset name of up to 100 characters.</td><td>Fill in <strong>Asset Name</strong>.</td></tr>
 <tr><td>Amount and yield must be numbers.</td><td>Fix <strong>Amount</strong> or <strong>Yield (%)</strong>.</td></tr>

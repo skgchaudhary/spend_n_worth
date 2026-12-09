@@ -82,11 +82,12 @@ login() {
     [ "$STATUS" = 200 ] && j .csrfToken > "$TMP/$1.token"
 }
 sid() { awk '$6 == "PEXSESSID" { print $7 }' "$TMP/$1" | tail -1; }
-spend() { jq -nc --arg t "$1" --arg ty "$2" --arg d "$3" --arg a "$4" --arg days "${5:-0}" \
-    '{spendtimestamp: $t, spendtype: $ty, description: $d, amount: $a, days: $days}'; }
+spend() { jq -nc --arg t "$1" --arg ty "$2" --arg d "$3" --arg a "$4" \
+    '{spendtimestamp: $t, spendtype: $ty, description: $d, amount: $a}'; }
 asset() { jq -nc --arg id "$1" --arg n "$2" --arg a "$3" --arg p "$4" '{id: $id, name: $n, amount: $a, percent: $p}'; }
 
 echo "== Fresh test database: $DB_NAME"
+# spendrecordsperiod is no longer in the schema; it is dropped too in case the database still has it.
 sql "SET FOREIGN_KEY_CHECKS = 0;
      DROP TABLE IF EXISTS spendrecordsperiod, networthyield, networth, spendrecords, login_attempts, users, spendtype;
      SET FOREIGN_KEY_CHECKS = 1;" || { echo "Cannot reach the test database."; exit 2; }
@@ -228,19 +229,15 @@ S1=$(j .id)
 is "10+20.5 saved as 30.50, date and time parsed" "$(sql "SELECT CONCAT(amount, '|', spendtimestamp) FROM spendrecords WHERE id = $S1")" "30.50|2026-01-05 10:30:00"
 call alice POST spends "$(spend 2026-01-06T09:00 Travel 'Train' '1,250.75')"
 is "commas are ignored: 1,250.75" "$STATUS|$(sql "SELECT amount FROM spendrecords WHERE id = $(j .id)")" "200|1250.75"
-call alice POST spends '{"spendtimestamp": "2026-01-11T20:00", "spendtype": "Bills", "description": "Internet", "amount": 12.5, "days": 0}'
-is "amount and days sent as JSON numbers" "$STATUS|$(sql "SELECT amount FROM spendrecords WHERE id = $(j .id)")" "200|12.50"
-call alice POST spends "$(spend 2026-01-06T12:00 Bills 'Gym, 30 days' 3000 30)"
-S4=$(j .id)
-is "spend over 30 days is recorded" "$STATUS|$(sql "SELECT days FROM spendrecordsperiod WHERE spendrecordsid = $S4")" "200|30"
-call alice POST spends "$(spend '2026-01-11 21:00:00' Food 'Snack' 7.25 1)"
-is "1 distribution day is an ordinary spend" "$STATUS|$(sql "SELECT COUNT(*) FROM spendrecordsperiod WHERE spendrecordsid = $(j .id)")" "200|0"
+call alice POST spends '{"spendtimestamp": "2026-01-11T20:00", "spendtype": "Bills", "description": "Internet", "amount": 12.5}'
+is "amount sent as a JSON number" "$STATUS|$(sql "SELECT amount FROM spendrecords WHERE id = $(j .id)")" "200|12.50"
+call alice POST spends '{"spendtimestamp": "2026-01-06T12:00", "spendtype": "Bills", "description": "Gym", "amount": "3000", "days": "30"}'
+is "a days field from an old copy of the page is ignored: an ordinary spend" \
+   "$STATUS|$(sql "SELECT CONCAT(description, '|', amount) FROM spendrecords WHERE id = $(j .id)")" "200|Gym|3000.00"
+call alice POST spends "$(spend '2026-01-11 21:00:00' Food 'Snack' 7.25)"
+is "date and time with a space and seconds" "$STATUS" 200
 call alice POST spends "$(spend 2026-01-05T11:00 Travel 'Mistake' 99)"
 S6=$(j .id)
-call alice POST spends '{"spendtimestamp": "2026-01-05T12:00", "spendtype": "Food", "description": "no days field", "amount": "1"}'
-is "days may be left out" "$STATUS" 200
-NODAYS=$(j .id)
-call alice POST spends/discard "{\"id\": $NODAYS}"
 
 echo "== Recording spends: what is refused"
 bad() { # name, json, expected message
@@ -258,14 +255,10 @@ bad "amount ending in +" "$(spend 2026-01-05T10:00 Food x 100+)" "Enter the amou
 bad "negative amount" "$(spend 2026-01-05T10:00 Food x -5)" "Enter the amount as a number, e.g. 250 or 120.50."
 bad "amount over 99,999,999.99" "$(spend 2026-01-05T10:00 Food x 100000000)" "Enter the amount as a number, e.g. 250 or 120.50."
 bad "sum over the limit" "$(spend 2026-01-05T10:00 Food x 99999999+1)" "Enter the amount as a number, e.g. 250 or 120.50."
-bad "days with letters" "$(spend 2026-01-05T10:00 Food x 5 abc)" "Expense distribution days must be a whole number from 0 to 36500."
-bad "negative days" "$(spend 2026-01-05T10:00 Food x 5 -1)" "Expense distribution days must be a whole number from 0 to 36500."
-bad "days over 36500" "$(spend 2026-01-05T10:00 Food x 5 36501)" "Expense distribution days must be a whole number from 0 to 36500."
-bad "days 2.5" '{"spendtimestamp": "2026-01-05T10:00", "spendtype": "Food", "description": "x", "amount": "5", "days": 2.5}' "Expense distribution days must be a whole number from 0 to 36500."
 bad "type not in the list" "$(spend 2026-01-05T10:00 Hacked x 5)" "Pick a type of spend from the list."
 bad "no type" '{"spendtimestamp": "2026-01-05T10:00", "description": "x", "amount": "5"}' "Pick a type of spend from the list."
 bad "empty JSON list" '[]' "Enter when you spent."
-is "none of those were saved" "$(sql "SELECT COUNT(*) FROM spendrecords WHERE user = 'alice@example.com'")" 7
+is "none of those were saved" "$(sql "SELECT COUNT(*) FROM spendrecords WHERE user = 'alice@example.com'")" 6
 
 echo "== Discarding spends"
 call alice POST spends/discard "{\"id\": $BOB_SPEND}"
@@ -281,7 +274,7 @@ echo "== Hidden numbers"
 call alice GET "spends&from=2026-01-05&to=2026-01-11"
 is "spends are hidden until the password is entered" "$STATUS|$(j .locked)" "200|true"
 is "hidden: no amounts and no total" "$(j '[.details[], .summary[] | has("amount")] | any')|$(j 'has("total")')" "false|false"
-is "hidden: the rest of each spend is still there" "$(j '.details | length')|$(j '.details[0].description')|$(j '[.summary[].type] | join(",")')" "4|Snack|Bills,Food,Travel"
+is "hidden: the rest of each spend is still there" "$(j '.details | length')|$(j '.details[0].description')|$(j '[.summary[].type] | join(",")')" "5|Snack|Bills,Food,Travel"
 call alice GET "totals/daily&limit=all"
 is "totals hidden: dates without amounts, no total or average" \
    "$(j .locked)|$(j '[.rows[].label] | join(",")')|$(j '[.rows[] | has("amount")] | any')|$(j 'has("total") or has("average")')" \
@@ -301,18 +294,18 @@ is "and the failed attempt is cleared" "$(sql "SELECT COUNT(*) FROM login_attemp
 echo "== Spends for a date range"
 call alice GET "spends&from=2026-01-05&to=2026-01-11"
 is "range -> 200, with the numbers and the seconds left" "$STATUS|$(j .locked)|$(j '.unlockedFor > 0')" "200|false|true"
-is "details: newest first, without the spread and the discarded spends" \
+is "details: newest first, without the discarded spend" \
    "$(j '[.details[] | .when + " " + .type + " " + .amount] | join(", ")')" \
-   "2026-01-11 21:00:00 Food 7.25, 2026-01-11 20:00:00 Bills 12.50, 2026-01-06 09:00:00 Travel 1250.75, 2026-01-05 10:30:00 Food 30.50"
-is "weekday is three letters" "$(j '[.details[].weekday] | join(",")')" "Sun,Sun,Tue,Mon"
-is "description comes back exactly as typed" "$(j '.details[3].description')" "<script>alert(1)</script>"
+   "2026-01-11 21:00:00 Food 7.25, 2026-01-11 20:00:00 Bills 12.50, 2026-01-06 12:00:00 Bills 3000.00, 2026-01-06 09:00:00 Travel 1250.75, 2026-01-05 10:30:00 Food 30.50"
+is "weekday is three letters" "$(j '[.details[].weekday] | join(",")')" "Sun,Sun,Tue,Tue,Mon"
+is "description comes back exactly as typed" "$(j '.details[4].description')" "<script>alert(1)</script>"
 printf '%s' "$BODY" | grep -q '<script>'; [ $? = 1 ]; ok $? "no raw <script> in the answer (escaped as \\u003C)"
-is "summary per type (discarded spend counts as 0, spread spend left out)" \
-   "$(j '[.summary[] | .type + "=" + (.amount | tostring)] | join(", ")')" "Bills=12.5, Food=37.75, Travel=1250.75"
-is "summary total" "$(j .total)" "1301"
+is "summary per type (the discarded spend counts as 0)" \
+   "$(j '[.summary[] | .type + "=" + (.amount | tostring)] | join(", ")')" "Bills=3012.5, Food=37.75, Travel=1250.75"
+is "summary total" "$(j .total)" "4301"
 printf '%s' "$BODY" | grep -q 'bob lunch'; [ $? = 1 ]; ok $? "bob's spends are not visible to alice"
 call alice GET "spends&from=2026-01-06&to=2026-01-06"
-is "one-day range includes that day" "$(j '[.details[].description] | join(",")')|$(j .total)" "Train|1250.75"
+is "one-day range includes that day" "$(j '[.details[].description] | join(",")')|$(j .total)" "Gym,Train|4250.75"
 call alice GET "spends&from=2026-01-07&to=2026-01-10"
 is "range with no spends" "$(j '.details | length')|$(j '.summary | length')|$(j .total)" "0|0|0"
 call alice GET "spends&from=x&to=2026-01-11";            is "bad From -> 400" "$STATUS|$(j .error)" "400|Pick a valid From and To date."
@@ -322,7 +315,7 @@ call alice GET "spends&from[]=1&to=2026-03-01";          is "From as a list -> 4
 
 echo "== Daily and weekday totals"
 call alice GET "totals/daily&limit=all"
-is "daily totals, newest first; spread spends count in full" \
+is "daily totals, newest first" \
    "$(j '[.rows[] | .label + "=" + (.amount | tostring)] | join(", ")')" "2026-01-11=19.75, 2026-01-06=4250.75, 2026-01-05=30.5"
 is "daily total and average per day shown" "$(j .total)|$(j .average)" "4301|1433.67"
 call alice GET "totals/daily&limit=30";   is "last 30 days with spends" "$(j '.rows | length')" 3

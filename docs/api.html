@@ -58,7 +58,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 9f2c…
 # → {&quot;email&quot;:&quot;you@example.com&quot;,&quot;csrfToken&quot;:&quot;41ab…&quot;}   (a new token after login)
 
 curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…' \
-     -d '{&quot;spendtimestamp&quot;:&quot;2026-12-05T13:10&quot;,&quot;spendtype&quot;:&quot;Restaurant&quot;,&quot;description&quot;:&quot;Lunch&quot;,&quot;amount&quot;:&quot;450+120.50&quot;,&quot;days&quot;:&quot;0&quot;}' \
+     -d '{&quot;spendtimestamp&quot;:&quot;2026-12-05T13:10&quot;,&quot;spendtype&quot;:&quot;Restaurant&quot;,&quot;description&quot;:&quot;Lunch&quot;,&quot;amount&quot;:&quot;450+120.50&quot;}' \
      'https://&lt;domain&gt;/backend/index.php?route=spends'
 # → {&quot;id&quot;:42}</code></pre>
 <h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this section">#</a></h2>
@@ -115,8 +115,8 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
   &quot;locked&quot;: false, &quot;unlockedFor&quot;: 287
 }</code></pre>
 <ul>
-<li><code>details</code>: the spends in the range, newest first. Discarded spends (amount 0) are left out, and so are spends with 2 or more distribution days. <code>amount</code> is a string with two decimals, exactly as stored.</li>
-<li><code>summary</code>: the total per type, in alphabetical order. Spends with 2 or more distribution days are left out. A type whose only spends in the range were discarded is listed with <code>0</code>.</li>
+<li><code>details</code>: the spends in the range, newest first. Discarded spends (amount 0) are left out. <code>amount</code> is a string with two decimals, exactly as stored.</li>
+<li><code>summary</code>: the total per type, in alphabetical order. A type whose only spends in the range were discarded is listed with <code>0</code>.</li>
 <li><code>total</code>: the sum of the summary.</li>
 <li><code>locked</code>, <code>unlockedFor</code>: see <a href="#hidden-numbers">Hidden numbers</a>. While the numbers are hidden, every <code>amount</code> and the <code>total</code> are left out; the rest is the same.</li>
 <li><strong>400</strong> &quot;Pick a valid From and To date.&quot; when either date is missing or isn't a real date.</li>
@@ -129,7 +129,6 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td><code>spendtimestamp</code></td><td><code>YYYY-MM-DDTHH:MM</code>, as a <code>datetime-local</code> box sends it. <code>YYYY-MM-DD HH:MM[:SS]</code> works too.</td><td>Enter when you spent.</td></tr>
 <tr><td><code>description</code></td><td>1 to 100 characters after trimming spaces.</td><td>Enter a description of up to 100 characters.</td></tr>
 <tr><td><code>amount</code></td><td>A number with up to 99,999,999.99, or a sum such as <code>&quot;120+35.50&quot;</code>, which is added up. Commas and spaces are ignored. No negative amounts.</td><td>Enter the amount as a number, e.g. 250 or 120.50.</td></tr>
-<tr><td><code>days</code></td><td>Optional, default 0. A whole number from 0 to 36500. With 2 or more, the spend is also stored in <code>spendrecordsperiod</code>.</td><td>Expense distribution days must be a whole number from 0 to 36500.</td></tr>
 <tr><td><code>spendtype</code></td><td>One of the names from <code>spend-types</code>.</td><td>Pick a type of spend from the list.</td></tr>
 </tbody>
 </table>
@@ -148,7 +147,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <p>While the numbers are <a href="#hidden-numbers">hidden</a>, the rows have only their <code>label</code>, and <code>total</code> and <code>average</code> are left out: <code>{&quot;locked&quot;: true, &quot;rows&quot;: [{&quot;label&quot;: &quot;2026-12-05&quot;}, {&quot;label&quot;: &quot;2026-12-04&quot;}]}</code>.</p>
 <ul>
 <li><code>rows</code>: one per day that has spends, newest first, at most <code>limit</code> rows.</li>
-<li><strong>Every spend counts</strong>, including spends with distribution days (in full, on their date) and discarded spends (as 0).</li>
+<li><strong>Every spend counts</strong>, including discarded spends (as 0).</li>
 <li><code>average</code> is the total divided by the number of rows, so days with no spends don't lower it.</li>
 <li><strong>400</strong> &quot;Invalid limit.&quot; for any other <code>limit</code>.</li>
 </ul>
@@ -223,7 +222,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td>POST</td><td><code>logout</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
 <tr><td>GET</td><td><code>spend-types</code></td><td>yes</td><td></td><td><code>types</code></td></tr>
 <tr><td>GET</td><td><code>spends</code></td><td>yes</td><td><code>from</code>, <code>to</code></td><td><code>locked</code>, <code>details</code>, <code>summary</code>; while shown also <code>unlockedFor</code>, <code>total</code></td></tr>
-<tr><td>POST</td><td><code>spends</code></td><td>yes</td><td><code>spendtimestamp</code>, <code>spendtype</code>, <code>description</code>, <code>amount</code>, <code>days</code></td><td><code>id</code></td></tr>
+<tr><td>POST</td><td><code>spends</code></td><td>yes</td><td><code>spendtimestamp</code>, <code>spendtype</code>, <code>description</code>, <code>amount</code></td><td><code>id</code></td></tr>
 <tr><td>POST</td><td><code>spends/discard</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
 <tr><td>GET</td><td><code>totals/daily</code></td><td>yes</td><td><code>limit</code></td><td><code>locked</code>, <code>rows</code>; while shown also <code>unlockedFor</code>, <code>total</code>, <code>average</code></td></tr>
 <tr><td>GET</td><td><code>totals/weekday</code></td><td>yes</td><td><code>limit</code></td><td><code>locked</code>, <code>rows</code>; while shown also <code>unlockedFor</code>, <code>total</code>, <code>average</code></td></tr>

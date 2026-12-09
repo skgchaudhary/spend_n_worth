@@ -155,6 +155,8 @@ DELETE FROM spendtype WHERE name = 'Random';</code></pre>
 <li><strong><code>backend/.env</code>:</strong> it stays on the server between updates. Upload it again only when the database credentials change.</li>
 <li><strong>New tables:</strong> if a change adds a table to <code>backend/schema.sql</code>, run that <code>CREATE TABLE</code> in phpMyAdmin too. The exception is <code>login_attempts</code>, which the app creates itself if it is missing.</li>
 <li><strong>Updating from a version that accepted plain-text passwords</strong> (before December 2026): those versions replaced a plain-text password with a hash at that person's next login. This one refuses it instead. Before uploading, run the plain-text check in <a href="#managing-accounts">Managing accounts</a> and reset every password it lists.</li>
+<li><p><strong>Updating from a version with expense distribution days</strong> (before December 2026): spends that had 2 or more distribution days become ordinary spends, so they now show in the Spend Summary, the pie chart and Spend Details on their date. After uploading the new files (not before, or the old pages fail), remove the old table:</p>
+<pre><code class="language-sql">DROP TABLE IF EXISTS spendrecordsperiod;</code></pre></li>
 <li><strong>Browsers pick up changes straight away:</strong> <code>.htaccess</code> tells them to check for a newer copy of the pages, styles and scripts on every visit.</li>
 <li><strong>Check afterwards:</strong> open the site and log in. Then confirm that <code>https://&lt;your-domain&gt;/backend/.env</code> and <code>https://&lt;your-domain&gt;/backend/config.php</code> show an error, not their contents.</li>
 </ul>
@@ -273,7 +275,6 @@ fi</code></pre>
 <tr><td><code>users</code></td><td>One row per account: email (the key) and password hash.</td></tr>
 <tr><td><code>spendtype</code></td><td>The spend categories, shared by all accounts.</td></tr>
 <tr><td><code>spendrecords</code></td><td>One row per spend: when, type, description, amount, account. A discarded spend has amount 0 and description &quot;discarded&quot;.</td></tr>
-<tr><td><code>spendrecordsperiod</code></td><td>Distribution days for a spend, stored only when 2 or more.</td></tr>
 <tr><td><code>networth</code></td><td>One row per asset or debt: name, amount, account.</td></tr>
 <tr><td><code>networthyield</code></td><td>The yield percent for each <code>networth</code> row.</td></tr>
 <tr><td><code>login_attempts</code></td><td>Recent failed logins, for throttling. Rows older than a day are removed. The app creates this table if it is missing.</td></tr>
