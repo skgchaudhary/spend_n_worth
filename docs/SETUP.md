@@ -116,7 +116,7 @@ Real environment variables with the same names win over `.env`, for hosts that l
 | `login_window_seconds` | `900` | Period over which failed logins are counted (15 minutes). |
 | `login_max_attempts_per_ip` | `10` | Failed logins allowed from one IP address in that period. |
 | `login_max_attempts_per_account` | `5` | Failed logins allowed for one email from one IP address in that period. |
-| `networth_unlock_seconds` | `300` | Seconds the Net Worth numbers stay visible after the password is entered (5 minutes). |
+| `unlock_seconds` | `300` | Seconds the amounts on the Spendings and Net Worth pages stay shown after the password is entered (5 minutes). |
 | `debug` | `false` | `true` adds the full error details to the API's error answers (a `detail` field, visible in the browser's developer tools). Turn it on only briefly to find a problem, never on a live site for long. |
 
 ## Managing accounts
@@ -188,11 +188,11 @@ Bookmarks to the old `/index.php` and `/networth.php` still work: they redirect 
 
 ## Testing
 
-`tests/api-test.sh` checks the whole backend and the site rules from the outside, with about 220 checks. It covers:
+`tests/api-test.sh` checks the whole backend and the site rules from the outside, with about 230 checks. It covers:
 
 - every endpoint;
 - login, the password upgrade and login throttling;
-- the password that shows the Net Worth numbers;
+- the password that shows the amounts;
 - sessions and their time limits;
 - CSRF tokens;
 - input validation and every error message;
@@ -271,10 +271,10 @@ Git hooks aren't pushed to GitHub, so set this up again on each computer you wor
 | `frontend/css/app.css` | The dark theme, on top of Bootstrap 3. |
 | `frontend/images/logo.png` | The Spend n Worth logo at the top left of the Spendings and Net Worth pages. Its lettering is light, for a dark background. |
 | `frontend/favicon.ico`, `frontend/images/icon-192.png`, `frontend/images/apple-touch-icon.png` | The श्री icon: in browser tabs and bookmarks, and on a phone's home screen. |
-| `frontend/js/api.js` | Shared by every page: calls the API, sends the CSRF token, goes to the login page when the session ends, and small helpers for building tables safely and formatting amounts. |
+| `frontend/js/api.js` | Shared by every page: calls the API, sends the CSRF token, goes to the login page when the session ends, and small helpers for building tables safely and formatting amounts, and the Show numbers / Hide numbers button, with its password popup, used on both pages. |
 | `frontend/js/login.js` | The login page's script. |
 | `frontend/js/spendings.js` | The Spendings page's script: the spend form and the amount box, the date range, the summary and pie chart, the details and discarding, and the daily and weekday totals. |
-| `frontend/js/networth.js` | The Net Worth page's script: the list, the password that shows the numbers, adding, editing and deleting. |
+| `frontend/js/networth.js` | The Net Worth page's script: the list, adding, editing and deleting. |
 | `backend/index.php` | The API's only public file. Matches each request to a route, checks the login and the CSRF token, calls the controller and sends back JSON. |
 | `backend/Controller.php` | One method per endpoint: login, logout, spends, totals and net worth. See the [API reference](API.md). |
 | `backend/bootstrap.php` | Shared by the backend: reads the settings and `.env`, sends JSON and the security headers, starts the session, and provides the database connection, login checks, CSRF tokens and input checks. |
@@ -312,7 +312,7 @@ Deleting an account deletes its spends and net worth rows. Deleting a spend type
 
 - **Passwords** are hashed with PHP's `password_hash`. An old plain-text password is checked once and immediately replaced with a hash. Unknown emails take as long to check as real ones, so response times don't reveal which emails exist.
 - **Login throttling** counts failed attempts per IP address and per email in `login_attempts`, with the limits in `config.php`.
-- **Net worth numbers** are sent only after the password is entered again on the Net Worth page (`networth/unlock`), and only for `networth_unlock_seconds`. The unlock is kept in the session, so a new login starts locked. Wrong passwords count in `login_attempts` like failed logins.
+- **Amounts** (spends, totals and net worth) are sent only after the password is entered again on either page (`unlock`), and only for `unlock_seconds`. The unlock is kept in the session, so a new login starts with them hidden. Wrong passwords count in `login_attempts` like failed logins.
 - **Sessions** use a cookie (`PEXSESSID`) marked HttpOnly and SameSite=Lax, and Secure over HTTPS. It is sent only to `/backend/`, so the pages themselves never receive it. The session ID changes at login, and the idle and absolute time limits end sessions on the server.
 - **CSRF tokens:** every change (`POST`) must carry the session's token in the `X-CSRF-Token` header, and its body must be JSON. Another site can't send either, so it can't make changes in your name. Logout needs the token too.
 - **Access control:** every query is limited to the logged-in account, and edits first check that the record belongs to it.

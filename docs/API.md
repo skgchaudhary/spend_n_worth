@@ -11,7 +11,8 @@ The backend is a small JSON API that the frontend's pages call. This page descri
 - [Session and login](#session-and-login): `session`, `login`, `logout`
 - [Spends](#spends): `spend-types`, `spends` (list and record), `spends/discard`
 - [Totals](#totals): `totals/daily`, `totals/weekday`
-- [Net worth](#net-worth): `networth` (list and save), `networth/delete`, `networth/unlock`, `networth/lock`
+- [Net worth](#net-worth): `networth` (list and save), `networth/delete`
+- [Hidden numbers](#hidden-numbers): `unlock`, `lock`
 - [Summary table](#summary-table)
 
 ## Calling the API
@@ -64,7 +65,7 @@ An error answers with an HTTP error status and a message that is safe to show to
 | `404` | An unknown route ("Unknown endpoint."), or an asset that isn't the user's ("Asset not found."). |
 | `405` | The route exists, but not with this method. The `Allow` header lists the methods it takes. |
 | `415` | A POST whose body isn't sent as JSON. |
-| `429` | Logins from this network are paused after too many failures. So is [`networth/unlock`](#post-networthunlock), whose wrong passwords count as failed logins. |
+| `429` | Logins from this network are paused after too many failures. So is [`unlock`](#post-unlock), whose wrong passwords count as failed logins. |
 | `500` | An unexpected error: "Something went wrong. Please try again." With `debug` on in `config.php`, the answer also has a `detail` field. |
 | `503` | The database can't be reached: "Cannot reach the database right now. Please try again later." |
 
@@ -120,13 +121,15 @@ Parameters: `from` and `to`, both dates as `YYYY-MM-DD`. Both days are included.
      "description": "Whey protein 1 kg", "amount": "1899.00"}
   ],
   "summary": [{"type": "Apparels", "amount": 4298}, {"type": "Grocery", "amount": 7036.9}],
-  "total": 39173.9
+  "total": 39173.9,
+  "locked": false, "unlockedFor": 287
 }
 ```
 
 - `details`: the spends in the range, newest first. Discarded spends (amount 0) are left out, and so are spends with 2 or more distribution days. `amount` is a string with two decimals, exactly as stored.
 - `summary`: the total per type, in alphabetical order. Spends with 2 or more distribution days are left out. A type whose only spends in the range were discarded is listed with `0`.
 - `total`: the sum of the summary.
+- `locked`, `unlockedFor`: see [Hidden numbers](#hidden-numbers). While the numbers are hidden, every `amount` and the `total` are left out; the rest is the same.
 - **400** "Pick a valid From and To date." when either date is missing or isn't a real date.
 
 ### POST spends
@@ -158,8 +161,10 @@ Parameter: `limit`, either a number of days from 1 to 36500 or `all`. Login need
 
 ```json
 {"rows": [{"label": "2026-12-05", "amount": 3169.5}, {"label": "2026-12-04", "amount": 1490.75}],
- "total": 4660.25, "average": 2330.13}
+ "total": 4660.25, "average": 2330.13, "locked": false, "unlockedFor": 287}
 ```
+
+While the numbers are [hidden](#hidden-numbers), the rows have only their `label`, and `total` and `average` are left out: `{"locked": true, "rows": [{"label": "2026-12-05"}, {"label": "2026-12-04"}]}`.
 
 - `rows`: one per day that has spends, newest first, at most `limit` rows.
 - **Every spend counts**, including spends with distribution days (in full, on their date) and discarded spends (as 0).
@@ -175,7 +180,7 @@ Parameter: `limit`, as above. With at most seven rows, it makes no difference in
  "total": 39173.9, "average": 5596.27}
 ```
 
-One row per day of the week that has spends, ordered Sunday, Saturday, Friday … Monday, over every spend the user has.
+One row per day of the week that has spends, ordered Sunday, Saturday, Friday … Monday, over every spend the user has. The amounts are hidden in the same way as in `totals/daily`.
 
 ## Net worth
 
@@ -183,13 +188,13 @@ One row per day of the week that has spends, ordered Sunday, Saturday, Friday �
 
 Every asset and debt of the user, in the order they were added. Login needed.
 
-The numbers are sent only while they are unlocked with the user's password ([`networth/unlock`](#post-networthunlock)). Until then the answer has the ids and names only, and no totals:
+The numbers are sent only while they are shown ([Hidden numbers](#hidden-numbers)). Until then the answer has one id per asset (so the page can show a hidden row for each), and no names or totals:
 
 ```json
-{"locked": true, "assets": [{"id": 2, "name": "Fixed deposit"}, {"id": 5, "name": "Car loan"}]}
+{"locked": true, "assets": [{"id": 2}, {"id": 5}]}
 ```
 
-Once unlocked:
+Once shown:
 
 ```json
 {
@@ -205,7 +210,6 @@ Once unlocked:
 - `amount` and `percent` are strings with two decimals, exactly as stored. `percent` is `"0.00"` when no yield was saved.
 - `amortized` is the amount plus its yield: `amount × (1 + percent / 100)`.
 - `total` is the sum of the amounts, `amortization` the sum of the `amortized` values, and `profit` is `amortization − total`.
-- `unlockedFor` is the number of seconds before the numbers are locked again.
 
 ### POST networth
 
@@ -227,18 +231,27 @@ Body: `{"id": 7}`. Login needed. Deletes the asset and its yield, permanently.
 - **200:** `{"ok": true}`, also when the id isn't one of the user's assets. Another account's asset never changes.
 - **400** "Invalid asset." when `id` isn't a positive whole number.
 
-### POST networth/unlock
+## Hidden numbers
 
-Body: `{"password": "…"}`, the user's login password. Login needed. Unlocks the numbers in [`networth`](#get-networth) for `networth_unlock_seconds` (5 minutes by default; see [config.php](SETUP.md#configphp)), in this session only. A new login always starts locked.
+Until the user enters their password, the amounts and totals (and on `networth` the asset names) are left out of [`spends`](#get-spends), [`totals/daily`](#get-totalsdaily), [`totals/weekday`](#get-totalsweekday) and [`networth`](#get-networth), so they can't be read from the pages or their requests. Every one of those answers has:
+
+- `locked`: `true` while the numbers are hidden, `false` while they are shown;
+- `unlockedFor`, only while they are shown: the seconds before they are hidden again.
+
+One unlock shows the numbers in all four, for this session only. A new login always starts hidden.
+
+### POST unlock
+
+Body: `{"password": "…"}`, the user's login password. Login needed. Shows the numbers for `unlock_seconds` (5 minutes by default; see [config.php](SETUP.md#configphp)).
 
 - **200:** `{"ok": true, "unlockedFor": 300}`.
 - **400** "Enter your password." when `password` is missing, empty, or not text. This isn't counted as a failed attempt.
 - **400** "Wrong password." A wrong password counts as a failed login for this email and network, and a correct one clears those failures.
 - **429** "Too many failed attempts. Try again in N minutes." when logins are paused (see [Errors](#errors)).
 
-### POST networth/lock
+### POST lock
 
-No body needed. Login needed. Locks the numbers again before their time is up.
+No body needed. Login needed. Hides the numbers again before their time is up.
 
 - **200:** `{"ok": true}`.
 
@@ -250,16 +263,16 @@ No body needed. Login needed. Locks the numbers again before their time is up.
 | POST | `login` | no | `email`, `password` | `email`, `csrfToken` |
 | POST | `logout` | yes | | `ok` |
 | GET | `spend-types` | yes | | `types` |
-| GET | `spends` | yes | `from`, `to` | `details`, `summary`, `total` |
+| GET | `spends` | yes | `from`, `to` | `locked`, `details`, `summary`; while shown also `unlockedFor`, `total` |
 | POST | `spends` | yes | `spendtimestamp`, `spendtype`, `description`, `amount`, `days` | `id` |
 | POST | `spends/discard` | yes | `id` | `ok` |
-| GET | `totals/daily` | yes | `limit` | `rows`, `total`, `average` |
-| GET | `totals/weekday` | yes | `limit` | `rows`, `total`, `average` |
-| GET | `networth` | yes | | `locked`, `assets`; once unlocked also `unlockedFor`, `total`, `amortization`, `profit` |
+| GET | `totals/daily` | yes | `limit` | `locked`, `rows`; while shown also `unlockedFor`, `total`, `average` |
+| GET | `totals/weekday` | yes | `limit` | `locked`, `rows`; while shown also `unlockedFor`, `total`, `average` |
+| GET | `networth` | yes | | `locked`, `assets`; while shown also `unlockedFor`, `total`, `amortization`, `profit` |
 | POST | `networth` | yes | `id`, `name`, `amount`, `percent` | `id` |
 | POST | `networth/delete` | yes | `id` | `ok` |
-| POST | `networth/unlock` | yes | `password` | `ok`, `unlockedFor` |
-| POST | `networth/lock` | yes | | `ok` |
+| POST | `unlock` | yes | `password` | `ok`, `unlockedFor` |
+| POST | `lock` | yes | | `ok` |
 
 The route table is at the top of `backend/index.php`, and each route's code is the matching method in `backend/Controller.php`.
 

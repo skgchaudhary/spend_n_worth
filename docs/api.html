@@ -29,7 +29,8 @@
 <li><a href="#session-and-login">Session and login</a>: <code>session</code>, <code>login</code>, <code>logout</code></li>
 <li><a href="#spends">Spends</a>: <code>spend-types</code>, <code>spends</code> (list and record), <code>spends/discard</code></li>
 <li><a href="#totals">Totals</a>: <code>totals/daily</code>, <code>totals/weekday</code></li>
-<li><a href="#net-worth">Net worth</a>: <code>networth</code> (list and save), <code>networth/delete</code>, <code>networth/unlock</code>, <code>networth/lock</code></li>
+<li><a href="#net-worth">Net worth</a>: <code>networth</code> (list and save), <code>networth/delete</code></li>
+<li><a href="#hidden-numbers">Hidden numbers</a>: <code>unlock</code>, <code>lock</code></li>
 <li><a href="#summary-table">Summary table</a></li>
 </ul>
 <h2 id="calling-the-api">Calling the API<a class="anchor" href="#calling-the-api" aria-label="Link to this section">#</a></h2>
@@ -72,7 +73,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td><code>404</code></td><td>An unknown route (&quot;Unknown endpoint.&quot;), or an asset that isn't the user's (&quot;Asset not found.&quot;).</td></tr>
 <tr><td><code>405</code></td><td>The route exists, but not with this method. The <code>Allow</code> header lists the methods it takes.</td></tr>
 <tr><td><code>415</code></td><td>A POST whose body isn't sent as JSON.</td></tr>
-<tr><td><code>429</code></td><td>Logins from this network are paused after too many failures. So is <a href="#post-networthunlock"><code>networth/unlock</code></a>, whose wrong passwords count as failed logins.</td></tr>
+<tr><td><code>429</code></td><td>Logins from this network are paused after too many failures. So is <a href="#post-unlock"><code>unlock</code></a>, whose wrong passwords count as failed logins.</td></tr>
 <tr><td><code>500</code></td><td>An unexpected error: &quot;Something went wrong. Please try again.&quot; With <code>debug</code> on in <code>config.php</code>, the answer also has a <code>detail</code> field.</td></tr>
 <tr><td><code>503</code></td><td>The database can't be reached: &quot;Cannot reach the database right now. Please try again later.&quot;</td></tr>
 </tbody>
@@ -110,12 +111,14 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
      &quot;description&quot;: &quot;Whey protein 1 kg&quot;, &quot;amount&quot;: &quot;1899.00&quot;}
   ],
   &quot;summary&quot;: [{&quot;type&quot;: &quot;Apparels&quot;, &quot;amount&quot;: 4298}, {&quot;type&quot;: &quot;Grocery&quot;, &quot;amount&quot;: 7036.9}],
-  &quot;total&quot;: 39173.9
+  &quot;total&quot;: 39173.9,
+  &quot;locked&quot;: false, &quot;unlockedFor&quot;: 287
 }</code></pre>
 <ul>
 <li><code>details</code>: the spends in the range, newest first. Discarded spends (amount 0) are left out, and so are spends with 2 or more distribution days. <code>amount</code> is a string with two decimals, exactly as stored.</li>
 <li><code>summary</code>: the total per type, in alphabetical order. Spends with 2 or more distribution days are left out. A type whose only spends in the range were discarded is listed with <code>0</code>.</li>
 <li><code>total</code>: the sum of the summary.</li>
+<li><code>locked</code>, <code>unlockedFor</code>: see <a href="#hidden-numbers">Hidden numbers</a>. While the numbers are hidden, every <code>amount</code> and the <code>total</code> are left out; the rest is the same.</li>
 <li><strong>400</strong> &quot;Pick a valid From and To date.&quot; when either date is missing or isn't a real date.</li>
 </ul>
 <h3 id="post-spends">POST spends<a class="anchor" href="#post-spends" aria-label="Link to this section">#</a></h3>
@@ -141,7 +144,8 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <h3 id="get-totalsdaily">GET totals/daily<a class="anchor" href="#get-totalsdaily" aria-label="Link to this section">#</a></h3>
 <p>Parameter: <code>limit</code>, either a number of days from 1 to 36500 or <code>all</code>. Login needed.</p>
 <pre><code class="language-json">{&quot;rows&quot;: [{&quot;label&quot;: &quot;2026-12-05&quot;, &quot;amount&quot;: 3169.5}, {&quot;label&quot;: &quot;2026-12-04&quot;, &quot;amount&quot;: 1490.75}],
- &quot;total&quot;: 4660.25, &quot;average&quot;: 2330.13}</code></pre>
+ &quot;total&quot;: 4660.25, &quot;average&quot;: 2330.13, &quot;locked&quot;: false, &quot;unlockedFor&quot;: 287}</code></pre>
+<p>While the numbers are <a href="#hidden-numbers">hidden</a>, the rows have only their <code>label</code>, and <code>total</code> and <code>average</code> are left out: <code>{&quot;locked&quot;: true, &quot;rows&quot;: [{&quot;label&quot;: &quot;2026-12-05&quot;}, {&quot;label&quot;: &quot;2026-12-04&quot;}]}</code>.</p>
 <ul>
 <li><code>rows</code>: one per day that has spends, newest first, at most <code>limit</code> rows.</li>
 <li><strong>Every spend counts</strong>, including spends with distribution days (in full, on their date) and discarded spends (as 0).</li>
@@ -152,13 +156,13 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <p>Parameter: <code>limit</code>, as above. With at most seven rows, it makes no difference in practice. Login needed.</p>
 <pre><code class="language-json">{&quot;rows&quot;: [{&quot;label&quot;: &quot;Sunday&quot;, &quot;amount&quot;: 8989}, {&quot;label&quot;: &quot;Saturday&quot;, &quot;amount&quot;: 5608.5}],
  &quot;total&quot;: 39173.9, &quot;average&quot;: 5596.27}</code></pre>
-<p>One row per day of the week that has spends, ordered Sunday, Saturday, Friday … Monday, over every spend the user has.</p>
+<p>One row per day of the week that has spends, ordered Sunday, Saturday, Friday … Monday, over every spend the user has. The amounts are hidden in the same way as in <code>totals/daily</code>.</p>
 <h2 id="net-worth">Net worth<a class="anchor" href="#net-worth" aria-label="Link to this section">#</a></h2>
 <h3 id="get-networth">GET networth<a class="anchor" href="#get-networth" aria-label="Link to this section">#</a></h3>
 <p>Every asset and debt of the user, in the order they were added. Login needed.</p>
-<p>The numbers are sent only while they are unlocked with the user's password (<a href="#post-networthunlock"><code>networth/unlock</code></a>). Until then the answer has the ids and names only, and no totals:</p>
-<pre><code class="language-json">{&quot;locked&quot;: true, &quot;assets&quot;: [{&quot;id&quot;: 2, &quot;name&quot;: &quot;Fixed deposit&quot;}, {&quot;id&quot;: 5, &quot;name&quot;: &quot;Car loan&quot;}]}</code></pre>
-<p>Once unlocked:</p>
+<p>The numbers are sent only while they are shown (<a href="#hidden-numbers">Hidden numbers</a>). Until then the answer has one id per asset (so the page can show a hidden row for each), and no names or totals:</p>
+<pre><code class="language-json">{&quot;locked&quot;: true, &quot;assets&quot;: [{&quot;id&quot;: 2}, {&quot;id&quot;: 5}]}</code></pre>
+<p>Once shown:</p>
 <pre><code class="language-json">{
   &quot;locked&quot;: false, &quot;unlockedFor&quot;: 287,
   &quot;assets&quot;: [
@@ -171,7 +175,6 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <li><code>amount</code> and <code>percent</code> are strings with two decimals, exactly as stored. <code>percent</code> is <code>&quot;0.00&quot;</code> when no yield was saved.</li>
 <li><code>amortized</code> is the amount plus its yield: <code>amount × (1 + percent / 100)</code>.</li>
 <li><code>total</code> is the sum of the amounts, <code>amortization</code> the sum of the <code>amortized</code> values, and <code>profit</code> is <code>amortization − total</code>.</li>
-<li><code>unlockedFor</code> is the number of seconds before the numbers are locked again.</li>
 </ul>
 <h3 id="post-networth">POST networth<a class="anchor" href="#post-networth" aria-label="Link to this section">#</a></h3>
 <p>Adds an asset, or changes one. Login needed.</p>
@@ -191,16 +194,23 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>, also when the id isn't one of the user's assets. Another account's asset never changes.</li>
 <li><strong>400</strong> &quot;Invalid asset.&quot; when <code>id</code> isn't a positive whole number.</li>
 </ul>
-<h3 id="post-networthunlock">POST networth/unlock<a class="anchor" href="#post-networthunlock" aria-label="Link to this section">#</a></h3>
-<p>Body: <code>{&quot;password&quot;: &quot;…&quot;}</code>, the user's login password. Login needed. Unlocks the numbers in <a href="#get-networth"><code>networth</code></a> for <code>networth_unlock_seconds</code> (5 minutes by default; see <a href="setup.html#configphp">config.php</a>), in this session only. A new login always starts locked.</p>
+<h2 id="hidden-numbers">Hidden numbers<a class="anchor" href="#hidden-numbers" aria-label="Link to this section">#</a></h2>
+<p>Until the user enters their password, the amounts and totals (and on <code>networth</code> the asset names) are left out of <a href="#get-spends"><code>spends</code></a>, <a href="#get-totalsdaily"><code>totals/daily</code></a>, <a href="#get-totalsweekday"><code>totals/weekday</code></a> and <a href="#get-networth"><code>networth</code></a>, so they can't be read from the pages or their requests. Every one of those answers has:</p>
+<ul>
+<li><code>locked</code>: <code>true</code> while the numbers are hidden, <code>false</code> while they are shown;</li>
+<li><code>unlockedFor</code>, only while they are shown: the seconds before they are hidden again.</li>
+</ul>
+<p>One unlock shows the numbers in all four, for this session only. A new login always starts hidden.</p>
+<h3 id="post-unlock">POST unlock<a class="anchor" href="#post-unlock" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{&quot;password&quot;: &quot;…&quot;}</code>, the user's login password. Login needed. Shows the numbers for <code>unlock_seconds</code> (5 minutes by default; see <a href="setup.html#configphp">config.php</a>).</p>
 <ul>
 <li><strong>200:</strong> <code>{&quot;ok&quot;: true, &quot;unlockedFor&quot;: 300}</code>.</li>
 <li><strong>400</strong> &quot;Enter your password.&quot; when <code>password</code> is missing, empty, or not text. This isn't counted as a failed attempt.</li>
 <li><strong>400</strong> &quot;Wrong password.&quot; A wrong password counts as a failed login for this email and network, and a correct one clears those failures.</li>
 <li><strong>429</strong> &quot;Too many failed attempts. Try again in N minutes.&quot; when logins are paused (see <a href="#errors">Errors</a>).</li>
 </ul>
-<h3 id="post-networthlock">POST networth/lock<a class="anchor" href="#post-networthlock" aria-label="Link to this section">#</a></h3>
-<p>No body needed. Login needed. Locks the numbers again before their time is up.</p>
+<h3 id="post-lock">POST lock<a class="anchor" href="#post-lock" aria-label="Link to this section">#</a></h3>
+<p>No body needed. Login needed. Hides the numbers again before their time is up.</p>
 <ul>
 <li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>.</li>
 </ul>
@@ -212,16 +222,16 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td>POST</td><td><code>login</code></td><td>no</td><td><code>email</code>, <code>password</code></td><td><code>email</code>, <code>csrfToken</code></td></tr>
 <tr><td>POST</td><td><code>logout</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
 <tr><td>GET</td><td><code>spend-types</code></td><td>yes</td><td></td><td><code>types</code></td></tr>
-<tr><td>GET</td><td><code>spends</code></td><td>yes</td><td><code>from</code>, <code>to</code></td><td><code>details</code>, <code>summary</code>, <code>total</code></td></tr>
+<tr><td>GET</td><td><code>spends</code></td><td>yes</td><td><code>from</code>, <code>to</code></td><td><code>locked</code>, <code>details</code>, <code>summary</code>; while shown also <code>unlockedFor</code>, <code>total</code></td></tr>
 <tr><td>POST</td><td><code>spends</code></td><td>yes</td><td><code>spendtimestamp</code>, <code>spendtype</code>, <code>description</code>, <code>amount</code>, <code>days</code></td><td><code>id</code></td></tr>
 <tr><td>POST</td><td><code>spends/discard</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
-<tr><td>GET</td><td><code>totals/daily</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
-<tr><td>GET</td><td><code>totals/weekday</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
-<tr><td>GET</td><td><code>networth</code></td><td>yes</td><td></td><td><code>locked</code>, <code>assets</code>; once unlocked also <code>unlockedFor</code>, <code>total</code>, <code>amortization</code>, <code>profit</code></td></tr>
+<tr><td>GET</td><td><code>totals/daily</code></td><td>yes</td><td><code>limit</code></td><td><code>locked</code>, <code>rows</code>; while shown also <code>unlockedFor</code>, <code>total</code>, <code>average</code></td></tr>
+<tr><td>GET</td><td><code>totals/weekday</code></td><td>yes</td><td><code>limit</code></td><td><code>locked</code>, <code>rows</code>; while shown also <code>unlockedFor</code>, <code>total</code>, <code>average</code></td></tr>
+<tr><td>GET</td><td><code>networth</code></td><td>yes</td><td></td><td><code>locked</code>, <code>assets</code>; while shown also <code>unlockedFor</code>, <code>total</code>, <code>amortization</code>, <code>profit</code></td></tr>
 <tr><td>POST</td><td><code>networth</code></td><td>yes</td><td><code>id</code>, <code>name</code>, <code>amount</code>, <code>percent</code></td><td><code>id</code></td></tr>
 <tr><td>POST</td><td><code>networth/delete</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
-<tr><td>POST</td><td><code>networth/unlock</code></td><td>yes</td><td><code>password</code></td><td><code>ok</code>, <code>unlockedFor</code></td></tr>
-<tr><td>POST</td><td><code>networth/lock</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
+<tr><td>POST</td><td><code>unlock</code></td><td>yes</td><td><code>password</code></td><td><code>ok</code>, <code>unlockedFor</code></td></tr>
+<tr><td>POST</td><td><code>lock</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
 </tbody>
 </table>
 <p>The route table is at the top of <code>backend/index.php</code>, and each route's code is the matching method in <code>backend/Controller.php</code>.</p>

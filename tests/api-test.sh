@@ -158,7 +158,7 @@ for r in "GET spend-types" "GET spends&from=2026-01-01&to=2026-12-31" "GET total
     call anon ${r% *} "${r#* }"; is "$r -> 401" "$STATUS" 401
 done
 is "401 has a JSON error" "$(j .error)" "Not logged in."
-for r in spends spends/discard networth networth/delete networth/unlock networth/lock logout; do
+for r in spends spends/discard networth networth/delete unlock lock logout; do
     call anon POST "$r" '{"id": 1}' -; is "POST $r (no token) -> 401" "$STATUS" 401
 done
 is "nothing was changed" "$(sql "SELECT CONCAT(COUNT(*), '|', SUM(amount)) FROM spendrecords")" "1|100.00"
@@ -269,9 +269,30 @@ call alice POST spends/discard '{}';                     is "discard without an 
 call alice POST spends/discard "{\"id\": \"$S6\"}"
 is "alice discards her own spend (id as text)" "$STATUS|$(sql "SELECT CONCAT(description, '|', amount) FROM spendrecords WHERE id = $S6")" "200|discarded|0.00"
 
+echo "== Hidden numbers"
+call alice GET "spends&from=2026-01-05&to=2026-01-11"
+is "spends are hidden until the password is entered" "$STATUS|$(j .locked)" "200|true"
+is "hidden: no amounts and no total" "$(j '[.details[], .summary[] | has("amount")] | any')|$(j 'has("total")')" "false|false"
+is "hidden: the rest of each spend is still there" "$(j '.details | length')|$(j '.details[0].description')|$(j '[.summary[].type] | join(",")')" "4|Snack|Bills,Food,Travel"
+call alice GET "totals/daily&limit=all"
+is "totals hidden: dates without amounts, no total or average" \
+   "$(j .locked)|$(j '[.rows[].label] | join(",")')|$(j '[.rows[] | has("amount")] | any')|$(j 'has("total") or has("average")')" \
+   "true|2026-01-11,2026-01-06,2026-01-05|false|false"
+call alice POST unlock '{"password": "wrong"}'
+is "show numbers with a wrong password -> 400" "$STATUS|$(j .error)" "400|Wrong password."
+is "the wrong password counts as a failed login" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 1
+call alice POST unlock '{"password": ""}'
+is "show numbers with no password -> 400" "$STATUS|$(j .error)" "400|Enter your password."
+call alice POST unlock '{"password": "alice-old-plain-pw"}' -
+is "show numbers without the CSRF token -> 403" "$STATUS" 403
+call alice GET "totals/weekday&limit=all";           is "still hidden" "$(j .locked)" true
+call alice POST unlock '{"password": "alice-old-plain-pw"}'
+is "show numbers with the login password -> 200" "$STATUS|$(j .ok)|$(j '.unlockedFor > 0')" "200|true|true"
+is "and the failed attempt is cleared" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 0
+
 echo "== Spends for a date range"
 call alice GET "spends&from=2026-01-05&to=2026-01-11"
-is "range -> 200" "$STATUS" 200
+is "range -> 200, with the numbers and the seconds left" "$STATUS|$(j .locked)|$(j '.unlockedFor > 0')" "200|false|true"
 is "details: newest first, without the spread and the discarded spends" \
    "$(j '[.details[] | .when + " " + .type + " " + .amount] | join(", ")')" \
    "2026-01-11 21:00:00 Food 7.25, 2026-01-11 20:00:00 Bills 12.50, 2026-01-06 09:00:00 Travel 1250.75, 2026-01-05 10:30:00 Food 30.50"
@@ -309,9 +330,9 @@ call alice GET "totals/weekday&limit=-3";   is "negative limit -> 400" "$STATUS"
 
 echo "== A new user with no data"
 login carol carol@example.com carol-plain-pw;  is "carol logs in" "$STATUS" 200
+call carol GET networth;                       is "no assets, hidden: nothing listed, no numbers" "$(j .locked)|$(j '.assets | length')|$(j 'has("total")')" "true|0|false"
+call carol POST unlock '{"password": "carol-plain-pw"}'
 call carol GET "totals/daily&limit=30";        is "no spends: empty totals, no divide-by-zero" "$STATUS|$(j '.rows | length')|$(j .total)|$(j .average)" "200|0|0|0"
-call carol GET networth;                       is "no assets, locked: nothing listed, no numbers" "$(j .locked)|$(j '.assets | length')|$(j 'has("total")')" "true|0|false"
-call carol POST networth/unlock '{"password": "carol-plain-pw"}'
 call carol GET networth;                       is "no assets: zero totals" "$(j '.assets | length')|$(j .total)|$(j .amortization)|$(j .profit)" "0|0|0|0"
 call carol POST spends "$(spend 2026-01-05T10:00 Bills 'Largest allowed' 99999999.99)"
 is "largest amount 99,999,999.99 is accepted" "$STATUS|$(sql "SELECT amount FROM spendrecords WHERE user = 'carol@example.com'")" "200|99999999.99"
@@ -323,20 +344,11 @@ is "add an asset -> 200" "$STATUS" 200
 A1=$(j .id)
 call alice POST networth "$(asset '' 'Car loan' -280000 9)"
 A2=$(j .id)
+call alice POST lock;                                is "hide numbers -> 200" "$STATUS|$(j .ok)" "200|true"
 call alice GET networth
-is "list -> 200, locked until the password is entered" "$STATUS|$(j .locked)" "200|true"
-is "locked: ids and names only, no totals" "$(j '[.assets[] | keys] | flatten | unique | join(",")')|$(j '.assets | length')|$(j 'has("total")')" "id,name|2|false"
-call alice POST networth/unlock '{"password": "wrong"}'
-is "show numbers with a wrong password -> 400" "$STATUS|$(j .error)" "400|Wrong password."
-is "the wrong password counts as a failed login" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 1
-call alice POST networth/unlock '{"password": ""}'
-is "show numbers with no password -> 400" "$STATUS|$(j .error)" "400|Enter your password."
-call alice POST networth/unlock '{"password": "alice-old-plain-pw"}' -
-is "show numbers without the CSRF token -> 403" "$STATUS" 403
-call alice GET networth;                             is "still locked" "$(j .locked)" true
-call alice POST networth/unlock '{"password": "alice-old-plain-pw"}'
-is "show numbers with the login password -> 200" "$STATUS|$(j .ok)" "200|true"
-is "and the failed attempt is cleared" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 0
+is "list -> 200, hidden until the password is entered" "$STATUS|$(j .locked)" "200|true"
+is "hidden: ids only, no names or totals" "$(j '[.assets[] | keys] | flatten | unique | join(",")')|$(j '.assets | length')|$(j 'has("total")')" "id|2|false"
+call alice POST unlock '{"password": "alice-old-plain-pw"}'; is "show the numbers again" "$STATUS" 200
 call alice GET networth
 is "list -> 200" "$STATUS" 200
 is "unlocked, with the seconds left" "$(j .locked)|$(j '.unlockedFor > 0')" "false|true"
@@ -369,8 +381,10 @@ call alice POST networth "$(asset '' 'Two parts' 5+5.5 0)"
 is "amounts may be sums, like on the spend form" "$STATUS|$(sql "SELECT amount FROM networth WHERE id = $(j .id)")" "200|10.50"
 call alice POST networth/delete "{\"id\": $(j .id)}"
 is "only the edited asset is left" "$(sql "SELECT COUNT(*) FROM networth WHERE user = 'alice@example.com'")" 1
-call alice POST networth/lock;                       is "hide numbers -> 200" "$STATUS|$(j .ok)" "200|true"
-call alice GET networth;                             is "hidden again: no numbers" "$(j .locked)|$(j '.assets[0] | has("amount")')" "true|false"
+call alice POST lock
+call alice GET networth;                             is "hidden again: no name or numbers" "$(j .locked)|$(j '.assets[0] | has("name") or has("amount")')" "true|false"
+call alice GET "spends&from=2026-01-05&to=2026-01-11"
+is "one Hide numbers hides the spends too" "$(j .locked)|$(j 'has("total")')" "true|false"
 
 echo "== Login throttling"
 sql "DELETE FROM login_attempts"
@@ -382,9 +396,9 @@ is "and bob was not logged in" "$(sql "SELECT pwd FROM users WHERE email = 'bob@
 sql "DELETE FROM login_attempts WHERE email = 'bob@example.com'"
 login bob bob@example.com bob-plain-pw
 is "bob logs in once the window has passed" "$STATUS|$(j .email)" "200|bob@example.com"
-for i in 1 2 3 4 5; do call bob POST networth/unlock "{\"password\": \"guess$i\"}"; done
+for i in 1 2 3 4 5; do call bob POST unlock "{\"password\": \"guess$i\"}"; done
 is "5th wrong password to show net worth -> 400" "$STATUS|$(j .error)" "400|Wrong password."
-call bob POST networth/unlock '{"password": "bob-plain-pw"}'
+call bob POST unlock '{"password": "bob-plain-pw"}'
 is "6th is paused like a login, even with the right password" "$STATUS|$(j .error)" "429|Too many failed attempts. Try again in 15 minutes."
 call bob GET networth;                    is "and bob's numbers stay hidden" "$(j .locked)" true
 sql "DELETE FROM login_attempts"
@@ -413,7 +427,7 @@ fi
 echo "== Logout"
 call alice POST logout '{}' -;            is "logout without the token -> 403" "$STATUS" 403
 call alice GET session;                   is "still logged in" "$(j .loggedIn)" true
-call alice POST networth/unlock '{"password": "alice-old-plain-pw"}'
+call alice POST unlock '{"password": "alice-old-plain-pw"}'
 is "numbers shown before logging out" "$STATUS" 200
 call alice POST logout
 is "logout -> 200" "$STATUS" 200

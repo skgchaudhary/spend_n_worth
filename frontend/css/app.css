@@ -96,28 +96,85 @@ h1, h2, h3, h4, h5 {
     font-size: 16px;
 }
 
-/* Net Worth: the password box that shows the numbers, the dots in their place, and the hide button. */
-.networth-unlock {
-    max-width: 420px;
-    margin: 0 auto 15px;
-}
-.networth-unlock-row {
-    display: flex;
-    gap: 8px;
-}
-.networth-unlock-row .form-control {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-.networth-unlock .error {
-    margin: 8px 0 0;
-}
+/*
+ * Hidden numbers: the dots in their place, the full-width Show numbers / Hide numbers button (in
+ * the same style as the Spend Details header), and the popup that asks for the password.
+ */
 .masked {
     color: #777;
     letter-spacing: 2px;
 }
-.networth-hide {
+.numbers-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     margin-bottom: 15px;
+    padding: 12px 16px;
+    background-color: #121212 !important;
+    border: 1px solid #444;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.numbers-toggle:hover {
+    background-color: #1c1c1c !important;
+    border-color: #777;
+}
+.numbers-toggle:focus-visible {
+    outline: 2px solid #777;
+    outline-offset: 2px;
+}
+.numbers-toggle .line-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.numbers-dialog {
+    width: min(360px, calc(100vw - 32px));
+    padding: 0; /* the form inside has the padding, so a click on the dialog itself is a click outside it */
+    border: 1px solid #444;
+    border-radius: 8px;
+    background-color: #121212;
+    color: white;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+}
+.numbers-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.75);
+}
+.numbers-dialog form {
+    padding: 20px;
+}
+.numbers-dialog-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 15px;
+    font-size: 18px;
+    font-weight: bold;
+}
+.numbers-dialog .error {
+    margin: 10px 0 0;
+}
+.numbers-dialog-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 15px 0 0;
+}
+.numbers-dialog-buttons .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .numbers-toggle {
+        transition: none;
+    }
 }
 
 /* Line icons (spendings.js draws them as SVG in the text colour). */

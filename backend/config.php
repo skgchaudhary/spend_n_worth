@@ -14,8 +14,8 @@ return [
     'login_max_attempts_per_ip'      => 10,
     'login_max_attempts_per_account' => 5,
 
-    // Net Worth numbers stay visible for this many seconds after the password is entered (default 5 minutes).
-    'networth_unlock_seconds' => 300,
+    // Amounts (Spendings and Net Worth) stay shown for this many seconds after the password is entered (default 5 minutes).
+    'unlock_seconds' => 300,
 
     // true adds the full error details to API error answers. Keep false on a live site.
     'debug' => false,

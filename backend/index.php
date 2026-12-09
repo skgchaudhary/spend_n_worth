@@ -28,8 +28,8 @@ const ROUTES = [
     'GET networth'         => ['listNetWorth', true],
     'POST networth'        => ['saveNetWorth', true],
     'POST networth/delete' => ['deleteNetWorth', true],
-    'POST networth/unlock' => ['unlockNetWorth', true],
-    'POST networth/lock'   => ['lockNetWorth', true],
+    'POST unlock'          => ['unlockNumbers', true],
+    'POST lock'            => ['lockNumbers', true],
 ];
 
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');

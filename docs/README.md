@@ -48,6 +48,7 @@ After logging in you land on **Spendings**. From top to bottom:
 - **Header** — the Spend n Worth logo on the left (click it to come back to Spendings), "Hello!" with your email in the middle, and the red power button that logs you out on the right.
 - **Tabs** — **Spendings** (green, the current page) and **Net Worth**. Click a tab to switch pages.
 - **Record a spend** — opens the form for adding a spend.
+- **Show numbers** — until you click it and enter your password, the amounts show as dots. See [Showing the numbers](#showing-the-numbers).
 - **From / To** — the date range for the summary, the pie chart and the spend details.
 - **Spend Summary** and the **My Spendings** pie chart for that range. They load as soon as the page opens, showing today.
 - **Daily / Week Day Total Spends** — further down the page.
@@ -55,6 +56,17 @@ After logging in you land on **Spendings**. From top to bottom:
 ![Spendings page](images/spendings-page.png)
 
 Whenever the page reloads (after logging in or saving a spend), the date range goes back to today. While a section is fetching, a small loading animation shows in its place.
+
+### Showing the numbers
+
+Both pages keep your amounts private from anyone who sees your screen or uses your device while you are logged in. Until you enter your password, every amount and total shows as dots (••••••), and so does every asset name on Net Worth; the pie chart isn't drawn. Everything else still shows: dates, types, descriptions, and the number of spends and assets.
+
+1. Click **Show numbers**, the full-width button with an eye. On Spendings it is above **From / To**; on Net Worth it is above the table.
+2. In the popup that opens, type your password, the one you log in with, and click **Show** or press Enter. To close the popup without showing anything, click **Cancel**, press Esc, or click outside it.
+
+The amounts then show on **both pages** for **5 minutes**, after which they hide again by themselves. To hide them sooner, click **Hide numbers** on either page: the same button, now with the eye crossed out. Logging out hides them too, and every new login starts with them hidden.
+
+A wrong password shows **Wrong password.** in the popup. Wrong passwords count as failed logins, so after 5 of them both showing the numbers and logging in are paused for 15 minutes (see [Logging in](#1-logging-in)).
 
 ## 3. Recording a spend
 
@@ -117,6 +129,8 @@ Pick **From** and **To** dates, then click the green refresh button next to them
 - **Spend Summary** — the total for each type of spend in the range, and the overall **Total**. Only types you spent on in the range are listed.
 - **My Spendings** — a 3D pie chart of each type's share of the total, labelled with percentages. Hover over a slice to see its amount.
 
+The amounts, and the chart, appear once you [show the numbers](#showing-the-numbers).
+
 ## 5. Spend details and discarding a spend
 
 The **Show Spend Details** bar shows how many spends the range has and their total, even while the list is closed. Click it to list every spend in the range, newest first; the bar then reads **Hide Spend Details**, and clicking it again closes the list. Each row shows:
@@ -160,7 +174,7 @@ How much you spend on each day of the week, Sunday first, across all your spends
 
 ## 7. Net Worth
 
-Click **Net Worth** in the tabs; **Spendings**, or the logo, takes you back. The list of assets loads by itself, with the numbers hidden until you enter your password (see [Showing the numbers](#showing-the-numbers)).
+Click **Net Worth** in the tabs; **Spendings**, or the logo, takes you back. The list of assets loads by itself, with the asset names and numbers hidden until you enter your password (see [Showing the numbers](#showing-the-numbers)).
 
 ![Net Worth page](images/networth.png)
 
@@ -179,17 +193,9 @@ At the bottom of the table:
 | **Amortization** | The total of the green values, which is what your net worth becomes after the yields. |
 | **Profit** | Amortization minus Total, which is how much the yields add (or cost). |
 
-### Showing the numbers
+### Hidden numbers on this page
 
-When you open the page, the asset names are listed but every amount, yield and total shows as dots (••••••). This keeps them private from anyone who sees your screen or uses your device while you are logged in.
-
-1. Type your password, the one you log in with, in **Enter your password to see the numbers**.
-2. Click **Show**, or press Enter.
-
-The numbers then show for **5 minutes**, after which they hide again by themselves. To hide them sooner, click **Hide numbers** above the table. Logging out hides them too, and every new login starts with them hidden.
-
-- A wrong password shows **Wrong password.** under the box. Wrong passwords count as failed logins, so after 5 of them both showing the numbers and logging in are paused for 15 minutes (see [Logging in](#1-logging-in)).
-- While the numbers are hidden, the pencil is not shown, because editing needs the current values. You can still add an asset, and delete one with ✖.
+The asset names, amounts, yields and totals show as dots until you enter your password, as described in [Showing the numbers](#showing-the-numbers). While they are hidden, the pencil and ✖ are not shown: editing needs the current values, and the hidden rows can't be told apart. You can still add an asset.
 
 ### Adding an asset
 
@@ -248,7 +254,7 @@ Messages show in red where the problem is:
 | Enter an asset name of up to 100 characters. | Fill in **Asset Name**. |
 | Amount and yield must be numbers. | Fix **Amount** or **Yield (%)**. |
 | Asset not found. | The asset was deleted, perhaps in another tab. Reload the page. |
-| Enter your password. | Type your password in the box above the Net Worth table before clicking **Show**. |
+| Enter your password. | Type your password in the popup before clicking **Show**. |
 | Wrong password. | Type the password you log in with. See [Showing the numbers](#showing-the-numbers). |
 | Cannot reach the server. Check your connection and try again. | Your device is offline, or the site is down. Check your connection and try again. |
 | Cannot reach the database right now. Please try again later. | A problem on the server. Try again later, or tell whoever runs the site. |
@@ -259,7 +265,7 @@ Messages show in red where the problem is:
 - **Your password** is stored only as a secure hash, never as readable text.
 - **Connections** are always HTTPS, so your password and data are encrypted on the way.
 - **Other accounts** can't see or change your spends or net worth, even by editing the page's address or requests.
-- **Net worth numbers** are sent to your browser only after you enter your password on the Net Worth page, and only for 5 minutes at a time. See [Showing the numbers](#showing-the-numbers).
+- **Amounts** on both pages, and the asset names on Net Worth, are sent to your browser only after you enter your password, and only for 5 minutes at a time. See [Showing the numbers](#showing-the-numbers).
 - **Password guessing** is slowed by pausing logins after repeated failures, as described in [Logging in](#1-logging-in).
 - **Forms** carry a one-time token, so another website can't submit them while you are logged in.
 - **Logging out** and the automatic time limits end the session on the server, so an old session can't be reused.

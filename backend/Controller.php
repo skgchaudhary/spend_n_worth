@@ -110,6 +110,7 @@ final class Controller
      * GET spends?from=Y-m-d&to=Y-m-d: for the date range (both days included), the spends
      * newest first and the total per type. Spends spread over 2 or more days are left out,
      * and discarded spends (amount 0) are left out of the details.
+     * The amounts and the total are sent only while the numbers are shown (POST unlock).
      */
     public function listSpends(array $in): array
     {
@@ -118,6 +119,7 @@ final class Controller
         if ($from === null || $to === null) {
             api_error(400, 'Pick a valid From and To date.');
         }
+        $unlockedFor = $this->numbersUnlockedFor();
         $pdo    = db();
         $params = [':user' => $this->user, ':from' => $from, ':to' => $to];
 
@@ -133,14 +135,17 @@ final class Controller
         $stmt->execute($params);
         $details = [];
         foreach ($stmt->fetchAll() as $row) {
-            $details[] = [
+            $detail = [
                 'id'          => (int) $row['id'],
                 'weekday'     => (string) $row['weekday'],
                 'when'        => (string) $row['spendtimestamp'],
                 'type'        => (string) $row['spendtype'],
                 'description' => (string) $row['description'],
-                'amount'      => (string) $row['amount'],
             ];
+            if ($unlockedFor > 0) {
+                $detail['amount'] = (string) $row['amount'];
+            }
+            $details[] = $detail;
         }
 
         $stmt = $pdo->prepare('
@@ -156,11 +161,19 @@ final class Controller
         $summary = [];
         $total   = 0.0;
         foreach ($stmt->fetchAll() as $row) {
-            $summary[] = ['type' => (string) $row['spendtype'], 'amount' => money_value($row['amount'])];
+            $item = ['type' => (string) $row['spendtype']];
+            if ($unlockedFor > 0) {
+                $item['amount'] = money_value($row['amount']);
+            }
+            $summary[] = $item;
             $total += (float) $row['amount'];
         }
 
-        return ['from' => $from, 'to' => $to, 'details' => $details, 'summary' => $summary, 'total' => money_value($total)];
+        return $this->withNumbers(
+            ['from' => $from, 'to' => $to, 'details' => $details, 'summary' => $summary],
+            $unlockedFor,
+            ['total' => money_value($total)]
+        );
     }
 
     /**
@@ -281,14 +294,20 @@ final class Controller
         }
         $stmt->execute();
 
+        // The amounts, total and average are sent only while the numbers are shown (POST unlock).
+        $unlockedFor = $this->numbersUnlockedFor();
         $rows  = [];
         $total = 0.0;
         foreach ($stmt->fetchAll() as $row) {
-            $rows[] = ['label' => (string) $row['label'], 'amount' => money_value($row['amount'])];
+            $item = ['label' => (string) $row['label']];
+            if ($unlockedFor > 0) {
+                $item['amount'] = money_value($row['amount']);
+            }
+            $rows[] = $item;
             $total += (float) $row['amount'];
         }
         $average = $rows ? $total / count($rows) : 0;
-        return ['rows' => $rows, 'total' => money_value($total), 'average' => money_value($average)];
+        return $this->withNumbers(['rows' => $rows], $unlockedFor, ['total' => money_value($total), 'average' => money_value($average)]);
     }
 
     /* -------------------------------------------------------------- */
@@ -299,21 +318,18 @@ final class Controller
      * GET networth: every asset or debt with its yield and its value after the yield
      * ("amortized"), plus the total, the total after yields (amortization) and the difference (profit).
      *
-     * The numbers are sent only while they are unlocked (POST networth/unlock), and the answer
-     * then says for how many more seconds (unlockedFor). While locked it holds the assets'
-     * ids and names only: {"locked": true, "assets": [{"id": 2, "name": "..."}]}.
+     * The names and numbers are sent only while they are shown (POST unlock). While hidden the
+     * answer holds the assets' ids only, so the page can show one hidden row per asset:
+     * {"locked": true, "assets": [{"id": 2}, {"id": 5}]}.
      */
     public function listNetWorth(array $in): array
     {
-        $unlockedFor = $this->netWorthUnlockedFor();
+        $unlockedFor = $this->numbersUnlockedFor();
         if ($unlockedFor === 0) {
-            $stmt = db()->prepare('SELECT id, name FROM networth WHERE user = :user ORDER BY id');
+            $stmt = db()->prepare('SELECT id FROM networth WHERE user = :user ORDER BY id');
             $stmt->execute([':user' => $this->user]);
-            $assets = [];
-            foreach ($stmt->fetchAll() as $row) {
-                $assets[] = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
-            }
-            return ['locked' => true, 'assets' => $assets];
+            $assets = array_map(fn ($id) => ['id' => (int) $id], $stmt->fetchAll(PDO::FETCH_COLUMN));
+            return $this->withNumbers(['assets' => $assets], 0, []);
         }
 
         $stmt = db()->prepare('
@@ -341,14 +357,11 @@ final class Controller
             $total        += $amount;
             $amortization += $amortized;
         }
-        return [
-            'locked'       => false,
-            'unlockedFor'  => $unlockedFor,
-            'assets'       => $assets,
+        return $this->withNumbers(['assets' => $assets], $unlockedFor, [
             'total'        => money_value($total),
             'amortization' => money_value($amortization),
             'profit'       => money_value($amortization - $total),
-        ];
+        ]);
     }
 
     /**
@@ -407,12 +420,16 @@ final class Controller
         return ['ok' => true];
     }
 
+    /* -------------------------------------------------------------- */
+    /* Hidden numbers                                                  */
+    /* -------------------------------------------------------------- */
+
     /**
-     * POST networth/unlock {password}: the user's login password shows the net worth numbers for
-     * networth_unlock_seconds (config.php), in this session only. A wrong password counts as a
-     * failed login, so guessing it is paused the same way.
+     * POST unlock {password}: the user's login password shows the numbers (spend amounts, totals,
+     * and the net worth list with its asset names) for unlock_seconds (config.php), in this session only. A wrong password
+     * counts as a failed login, so guessing it is paused the same way.
      */
-    public function unlockNetWorth(array $in): array
+    public function unlockNumbers(array $in): array
     {
         $password = $in['password'] ?? '';
         if (!is_string($password) || $password === '' || strlen($password) > 1024) {
@@ -437,31 +454,43 @@ final class Controller
         }
 
         $this->loginClearFailures($pdo, $ip, $email);
-        $seconds = $this->netWorthUnlockSeconds();
-        $_SESSION['networth_unlocked_until'] = time() + $seconds;
+        $seconds = $this->unlockSeconds();
+        $_SESSION['numbers_unlocked_until'] = time() + $seconds;
         return ['ok' => true, 'unlockedFor' => $seconds];
     }
 
-    /** POST networth/lock: hides the net worth numbers again before their time is up. */
-    public function lockNetWorth(array $in): array
+    /** POST lock: hides the numbers again before their time is up. */
+    public function lockNumbers(array $in): array
     {
-        unset($_SESSION['networth_unlocked_until']);
+        unset($_SESSION['numbers_unlocked_until']);
         return ['ok' => true];
     }
 
-    /** Seconds the net worth numbers stay visible in this session; 0 while they are locked. */
-    private function netWorthUnlockedFor(): int
+    /** Seconds the numbers stay shown in this session; 0 while they are hidden. */
+    private function numbersUnlockedFor(): int
     {
-        $until = $_SESSION['networth_unlocked_until'] ?? 0;
+        $until = $_SESSION['numbers_unlocked_until'] ?? 0;
         if (!is_int($until)) {
             return 0;
         }
-        return min(max(0, $until - time()), $this->netWorthUnlockSeconds());
+        return min(max(0, $until - time()), $this->unlockSeconds());
     }
 
-    private function netWorthUnlockSeconds(): int
+    private function unlockSeconds(): int
     {
-        return max(1, (int) (app_config()['networth_unlock_seconds'] ?? 300));
+        return max(1, (int) (app_config()['unlock_seconds'] ?? 300));
+    }
+
+    /**
+     * An answer with "locked", and while the numbers are shown also "unlockedFor" (the seconds
+     * left) and $numbers, the totals that are left out while they are hidden.
+     */
+    private function withNumbers(array $answer, int $unlockedFor, array $numbers): array
+    {
+        if ($unlockedFor === 0) {
+            return ['locked' => true] + $answer;
+        }
+        return ['locked' => false, 'unlockedFor' => $unlockedFor] + $answer + $numbers;
     }
 
     /* -------------------------------------------------------------- */

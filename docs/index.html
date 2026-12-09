@@ -58,12 +58,21 @@
 <li><strong>Header</strong> — the Spend n Worth logo on the left (click it to come back to Spendings), &quot;Hello!&quot; with your email in the middle, and the red power button that logs you out on the right.</li>
 <li><strong>Tabs</strong> — <strong>Spendings</strong> (green, the current page) and <strong>Net Worth</strong>. Click a tab to switch pages.</li>
 <li><strong>Record a spend</strong> — opens the form for adding a spend.</li>
+<li><strong>Show numbers</strong> — until you click it and enter your password, the amounts show as dots. See <a href="#showing-the-numbers">Showing the numbers</a>.</li>
 <li><strong>From / To</strong> — the date range for the summary, the pie chart and the spend details.</li>
 <li><strong>Spend Summary</strong> and the <strong>My Spendings</strong> pie chart for that range. They load as soon as the page opens, showing today.</li>
 <li><strong>Daily / Week Day Total Spends</strong> — further down the page.</li>
 </ul>
 <p><img src="images/spendings-page.png" alt="Spendings page" loading="lazy"></p>
 <p>Whenever the page reloads (after logging in or saving a spend), the date range goes back to today. While a section is fetching, a small loading animation shows in its place.</p>
+<h3 id="showing-the-numbers">Showing the numbers<a class="anchor" href="#showing-the-numbers" aria-label="Link to this section">#</a></h3>
+<p>Both pages keep your amounts private from anyone who sees your screen or uses your device while you are logged in. Until you enter your password, every amount and total shows as dots (••••••), and so does every asset name on Net Worth; the pie chart isn't drawn. Everything else still shows: dates, types, descriptions, and the number of spends and assets.</p>
+<ol>
+<li>Click <strong>Show numbers</strong>, the full-width button with an eye. On Spendings it is above <strong>From / To</strong>; on Net Worth it is above the table.</li>
+<li>In the popup that opens, type your password, the one you log in with, and click <strong>Show</strong> or press Enter. To close the popup without showing anything, click <strong>Cancel</strong>, press Esc, or click outside it.</li>
+</ol>
+<p>The amounts then show on <strong>both pages</strong> for <strong>5 minutes</strong>, after which they hide again by themselves. To hide them sooner, click <strong>Hide numbers</strong> on either page: the same button, now with the eye crossed out. Logging out hides them too, and every new login starts with them hidden.</p>
+<p>A wrong password shows <strong>Wrong password.</strong> in the popup. Wrong passwords count as failed logins, so after 5 of them both showing the numbers and logging in are paused for 15 minutes (see <a href="#1-logging-in">Logging in</a>).</p>
 <h2 id="3-recording-a-spend">3. Recording a spend<a class="anchor" href="#3-recording-a-spend" aria-label="Link to this section">#</a></h2>
 <p>Click <strong>Record a spend</strong> to open the form, and click it again to close it. Fill the form in and click <strong>Submit</strong>.</p>
 <p><img src="images/record-spend.png" alt="Recording a spend, with two amounts added together" loading="lazy"></p>
@@ -112,6 +121,7 @@
 <li><strong>Spend Summary</strong> — the total for each type of spend in the range, and the overall <strong>Total</strong>. Only types you spent on in the range are listed.</li>
 <li><strong>My Spendings</strong> — a 3D pie chart of each type's share of the total, labelled with percentages. Hover over a slice to see its amount.</li>
 </ul>
+<p>The amounts, and the chart, appear once you <a href="#showing-the-numbers">show the numbers</a>.</p>
 <h2 id="5-spend-details-and-discarding-a-spend">5. Spend details and discarding a spend<a class="anchor" href="#5-spend-details-and-discarding-a-spend" aria-label="Link to this section">#</a></h2>
 <p>The <strong>Show Spend Details</strong> bar shows how many spends the range has and their total, even while the list is closed. Click it to list every spend in the range, newest first; the bar then reads <strong>Hide Spend Details</strong>, and clicking it again closes the list. Each row shows:</p>
 <ul>
@@ -143,7 +153,7 @@
 <p>How much you spend on each day of the week, Sunday first, across all your spends. <strong>Total</strong> is the sum and <strong>Overall Average</strong> is the average per weekday. The &quot;Last 30 days&quot; / &quot;All&quot; choice makes no difference in this view.</p>
 <p><img src="images/weekday-totals.png" alt="Week Day Total Spends" loading="lazy"></p>
 <h2 id="7-net-worth">7. Net Worth<a class="anchor" href="#7-net-worth" aria-label="Link to this section">#</a></h2>
-<p>Click <strong>Net Worth</strong> in the tabs; <strong>Spendings</strong>, or the logo, takes you back. The list of assets loads by itself, with the numbers hidden until you enter your password (see <a href="#showing-the-numbers">Showing the numbers</a>).</p>
+<p>Click <strong>Net Worth</strong> in the tabs; <strong>Spendings</strong>, or the logo, takes you back. The list of assets loads by itself, with the asset names and numbers hidden until you enter your password (see <a href="#showing-the-numbers">Showing the numbers</a>).</p>
 <p><img src="images/networth.png" alt="Net Worth page" loading="lazy"></p>
 <p>Each row is one asset or debt:</p>
 <ul>
@@ -161,17 +171,8 @@
 <tr><td><strong>Profit</strong></td><td>Amortization minus Total, which is how much the yields add (or cost).</td></tr>
 </tbody>
 </table>
-<h3 id="showing-the-numbers">Showing the numbers<a class="anchor" href="#showing-the-numbers" aria-label="Link to this section">#</a></h3>
-<p>When you open the page, the asset names are listed but every amount, yield and total shows as dots (••••••). This keeps them private from anyone who sees your screen or uses your device while you are logged in.</p>
-<ol>
-<li>Type your password, the one you log in with, in <strong>Enter your password to see the numbers</strong>.</li>
-<li>Click <strong>Show</strong>, or press Enter.</li>
-</ol>
-<p>The numbers then show for <strong>5 minutes</strong>, after which they hide again by themselves. To hide them sooner, click <strong>Hide numbers</strong> above the table. Logging out hides them too, and every new login starts with them hidden.</p>
-<ul>
-<li>A wrong password shows <strong>Wrong password.</strong> under the box. Wrong passwords count as failed logins, so after 5 of them both showing the numbers and logging in are paused for 15 minutes (see <a href="#1-logging-in">Logging in</a>).</li>
-<li>While the numbers are hidden, the pencil is not shown, because editing needs the current values. You can still add an asset, and delete one with ✖.</li>
-</ul>
+<h3 id="hidden-numbers-on-this-page">Hidden numbers on this page<a class="anchor" href="#hidden-numbers-on-this-page" aria-label="Link to this section">#</a></h3>
+<p>The asset names, amounts, yields and totals show as dots until you enter your password, as described in <a href="#showing-the-numbers">Showing the numbers</a>. While they are hidden, the pencil and ✖ are not shown: editing needs the current values, and the hidden rows can't be told apart. You can still add an asset.</p>
 <h3 id="adding-an-asset">Adding an asset<a class="anchor" href="#adding-an-asset" aria-label="Link to this section">#</a></h3>
 <p>Click <strong>Add An Asset</strong> to open the form, and click it again to close it. Enter:</p>
 <ul>
@@ -218,7 +219,7 @@
 <tr><td>Enter an asset name of up to 100 characters.</td><td>Fill in <strong>Asset Name</strong>.</td></tr>
 <tr><td>Amount and yield must be numbers.</td><td>Fix <strong>Amount</strong> or <strong>Yield (%)</strong>.</td></tr>
 <tr><td>Asset not found.</td><td>The asset was deleted, perhaps in another tab. Reload the page.</td></tr>
-<tr><td>Enter your password.</td><td>Type your password in the box above the Net Worth table before clicking <strong>Show</strong>.</td></tr>
+<tr><td>Enter your password.</td><td>Type your password in the popup before clicking <strong>Show</strong>.</td></tr>
 <tr><td>Wrong password.</td><td>Type the password you log in with. See <a href="#showing-the-numbers">Showing the numbers</a>.</td></tr>
 <tr><td>Cannot reach the server. Check your connection and try again.</td><td>Your device is offline, or the site is down. Check your connection and try again.</td></tr>
 <tr><td>Cannot reach the database right now. Please try again later.</td><td>A problem on the server. Try again later, or tell whoever runs the site.</td></tr>
@@ -230,7 +231,7 @@
 <li><strong>Your password</strong> is stored only as a secure hash, never as readable text.</li>
 <li><strong>Connections</strong> are always HTTPS, so your password and data are encrypted on the way.</li>
 <li><strong>Other accounts</strong> can't see or change your spends or net worth, even by editing the page's address or requests.</li>
-<li><strong>Net worth numbers</strong> are sent to your browser only after you enter your password on the Net Worth page, and only for 5 minutes at a time. See <a href="#showing-the-numbers">Showing the numbers</a>.</li>
+<li><strong>Amounts</strong> on both pages, and the asset names on Net Worth, are sent to your browser only after you enter your password, and only for 5 minutes at a time. See <a href="#showing-the-numbers">Showing the numbers</a>.</li>
 <li><strong>Password guessing</strong> is slowed by pausing logins after repeated failures, as described in <a href="#1-logging-in">Logging in</a>.</li>
 <li><strong>Forms</strong> carry a one-time token, so another website can't submit them while you are logged in.</li>
 <li><strong>Logging out</strong> and the automatic time limits end the session on the server, so an old session can't be reused.</li>

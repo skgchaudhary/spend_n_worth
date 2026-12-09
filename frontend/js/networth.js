@@ -1,9 +1,6 @@
 /* networth.js: the Net Worth page (networth.html). */
 "use strict";
 
-// Hides the numbers again when the time the server gave them is up.
-let relockTimer = null;
-
 (async function () {
     try {
         await requireSession();
@@ -46,12 +43,11 @@ function setUpNetWorthForm() {
 }
 
 /**
- * Load the list. Until the password is entered the server sends only the asset names, so the
- * numbers show as dots and a password box asks for them; once entered they show for a while.
+ * Load the list. Until the password is entered the server sends only one id per asset, so the
+ * names and numbers show as dots under a Show numbers button; once entered they show for a while.
  */
 async function getNetWorth() {
     const container = document.getElementById("networthdiv");
-    clearTimeout(relockTimer);
     showLoading(container);
     let data;
     try {
@@ -61,26 +57,27 @@ async function getNetWorth() {
         return;
     }
 
+    scheduleRelock(data, getNetWorth);
     if (data.locked) {
         clearEditForm();
         showLockedNetWorth(container, data.assets);
     } else {
         showNetWorth(container, data);
-        relockTimer = setTimeout(getNetWorth, data.unlockedFor * 1000);
     }
 }
 
-/** The list with the numbers: the edit and delete icons, and a button to hide the numbers again. */
+/** The list with the names and numbers: the edit and delete icons, and the button that hides them again. */
 function showNetWorth(container, data) {
-    const assetRows = data.assets.map((a) => assetRow(a,
+    const assetRows = data.assets.map((a) => assetRow(a.id,
+        editIcon(a),
+        a.name,
         h("td", { align: "right" }, money(a.amount), " ", h("br"), h("span", { class: "amortized" }, money(a.amortized))),
         h("td", { align: "right" }, a.percent),
-        editIcon(a)
+        deleteIcon(a.id)
     ));
     container.replaceChildren(
         h("h3", { class: "form-control" }, "Net Worth Details"),
-        h("button", { type: "button", class: "btn btn-default networth-hide", onclick: lockNetWorth },
-            h("span", { class: "glyphicon glyphicon-eye-close" }), " Hide numbers"),
+        numbersControl(false, getNetWorth),
         netWorthTable(assetRows, [
             totalRow("Total", money(data.total), false),
             totalRow("Amortization", money(data.amortization), true),
@@ -89,55 +86,21 @@ function showNetWorth(container, data) {
     );
 }
 
-/** The list without numbers, and the password box that shows them. */
+/**
+ * The list with every name and number hidden, and the button that shows them. The pencil and ✖
+ * are left out too: editing needs the current values, and a hidden row can't be told apart.
+ */
 function showLockedNetWorth(container, assets) {
-    const password = h("input", { type: "password", id: "networth_password", class: "form-control", autocomplete: "current-password", placeholder: "Your password", required: true });
-    const message = h("p", { class: "error", role: "alert", hidden: true });
-    const submit = h("button", { type: "submit", class: "btn btn-default" }, h("span", { class: "glyphicon glyphicon-eye-open" }), " Show");
-    const form = h("form", { class: "networth-unlock", onsubmit: (e) => unlockNetWorth(e, password, message, submit) },
-        // For password managers: the account the password belongs to.
-        h("input", { type: "text", name: "username", autocomplete: "username", value: session.email, hidden: true, tabindex: -1 }),
-        h("label", { for: "networth_password" }, "Enter your password to see the numbers"),
-        h("div", { class: "networth-unlock-row" }, password, submit),
-        message
-    );
-
-    const assetRows = assets.map((a) => assetRow(a, h("td", { align: "right" }, masked()), h("td", { align: "right" }, masked()), null));
+    const assetRows = assets.map((a) => assetRow(a.id, null, masked(), h("td", { align: "right" }, masked()), h("td", { align: "right" }, masked()), null));
     container.replaceChildren(
         h("h3", { class: "form-control" }, "Net Worth Details"),
-        form,
+        numbersControl(true, getNetWorth),
         netWorthTable(assetRows, [
             totalRow("Total", masked(), false),
             totalRow("Amortization", masked(), false),
             totalRow("Profit", masked(), false)
         ])
     );
-    password.focus({ preventScroll: true });
-}
-
-async function unlockNetWorth(event, password, message, submit) {
-    event.preventDefault();
-    showFormMessage(message, "");
-    submit.disabled = true;
-    try {
-        await api("POST", "networth/unlock", { password: password.value });
-    } catch (e) {
-        showFormMessage(message, e.message);
-        submit.disabled = false;
-        password.select();
-        return;
-    }
-    getNetWorth();
-}
-
-async function lockNetWorth() {
-    try {
-        await api("POST", "networth/lock");
-    } catch (e) {
-        alert(e.message);
-        return;
-    }
-    getNetWorth();
 }
 
 /** When the numbers hide, an asset picked with the pencil must not stay in the form with its amount. */
@@ -160,18 +123,23 @@ function netWorthTable(assetRows, totalRows) {
     ));
 }
 
-function assetRow(asset, amountCell, yieldCell, edit) {
-    return h("tr", { id: "asset_" + asset.id },
+/** One asset: the pencil (or nothing), its name, amount and yield, and ✖ (or nothing). */
+function assetRow(id, edit, name, amountCell, yieldCell, remove) {
+    return h("tr", { id: "asset_" + id },
         h("td", null, edit),
-        h("td", null, asset.name),
+        h("td", null, name),
         amountCell,
         yieldCell,
-        h("td", null, h("span", { class: "glyphicon glyphicon-remove icon-button", role: "button", tabindex: 0, title: "Delete", onclick: () => discardNetWorth(asset.id), onkeydown: (e) => onKeyActivate(e, () => discardNetWorth(asset.id)) }))
+        h("td", null, remove)
     );
 }
 
 function editIcon(asset) {
     return h("span", { class: "glyphicon glyphicon-pencil icon-button", role: "button", tabindex: 0, title: "Edit", onclick: () => setEditNetWorth(asset), onkeydown: (e) => onKeyActivate(e, () => setEditNetWorth(asset)) });
+}
+
+function deleteIcon(id) {
+    return h("span", { class: "glyphicon glyphicon-remove icon-button", role: "button", tabindex: 0, title: "Delete", onclick: () => discardNetWorth(id), onkeydown: (e) => onKeyActivate(e, () => discardNetWorth(id)) });
 }
 
 function totalRow(label, value, green) {
@@ -182,11 +150,6 @@ function totalRow(label, value, green) {
         h("td"),
         h("td")
     );
-}
-
-/** A hidden number. */
-function masked() {
-    return h("span", { class: "masked", title: "Hidden: enter your password to see it" }, "••••••");
 }
 
 /** The pencil: fill the form with the asset's values and open it. */

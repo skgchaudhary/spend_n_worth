@@ -140,6 +140,153 @@ function money(value) {
     return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Line icons on a 24x24 grid, drawn in the text colour.
+const ICON_PATHS = {
+    receipt: ["M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z", "M9 8h6", "M9 12h6", "M9 16h3"],
+    chevron: ["M6 9l6 6 6-6"],
+    trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"],
+    eye: ["M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
+    "eye-off": [
+        "M3 3l18 18",
+        "M10.6 5.1C11 5 11.5 5 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.6",
+        "M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c2 0 3.8-.7 5.4-1.6",
+        "M9.9 9.9a3 3 0 0 0 4.2 4.2"
+    ]
+};
+
+/** An SVG icon. h() can't make it: SVG elements need their own namespace. */
+function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "line-icon " + name);
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    ICON_PATHS[name].forEach((d) => {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d);
+        svg.append(path);
+    });
+    return svg;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hidden numbers                                                      */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Until the password is entered, the server leaves the amounts and totals (and the asset names)
+ * out of its answers ("locked": true), so the pages show dots in their place. Entering the
+ * password shows them on every page for a while; the answers then say for how many seconds
+ * ("unlockedFor").
+ */
+
+/** A hidden number. */
+function masked() {
+    return h("span", { class: "masked", title: "Hidden: click Show numbers to see it" }, "••••••");
+}
+
+/** An amount, or dots when the server left it out because the numbers are hidden. */
+function moneyOrMasked(value) {
+    return value === undefined ? masked() : money(value);
+}
+
+/**
+ * The full-width toggle above the numbers: "Show numbers" (an eye) while they are hidden, which
+ * asks for the password in a popup, and "Hide numbers" (the eye crossed out) while they are
+ * shown. After either works, onChange() reloads the page's numbers.
+ */
+function numbersControl(locked, onChange) {
+    return h("button", {
+        type: "button",
+        class: "numbers-toggle",
+        onclick: async () => {
+            if (locked) {
+                askPasswordToShowNumbers(onChange);
+                return;
+            }
+            try {
+                await api("POST", "lock");
+            } catch (e) {
+                alert(e.message);
+                return;
+            }
+            onChange();
+        }
+    }, icon(locked ? "eye" : "eye-off"), h("span", null, locked ? "Show numbers" : "Hide numbers"));
+}
+
+let numbersDialog = null;  // the password popup, made the first time it's needed
+let onNumbersShown = null; // what to run once the password in it is right
+
+/** Ask for the password in a popup; once it's right, the numbers are shown and onShown() runs. */
+function askPasswordToShowNumbers(onShown) {
+    onNumbersShown = onShown;
+    if (!numbersDialog) {
+        numbersDialog = makeNumbersDialog();
+        document.body.append(numbersDialog);
+    }
+    numbersDialog.showModal();
+    numbersDialog.querySelector("#numbers_password").focus();
+}
+
+function makeNumbersDialog() {
+    const password = h("input", { type: "password", id: "numbers_password", class: "form-control", autocomplete: "current-password", placeholder: "Your password", required: true });
+    const message = h("p", { class: "error", role: "alert", hidden: true });
+    const submit = h("button", { type: "submit", class: "btn btn-default" }, icon("eye"), " Show");
+    const dialog = h("dialog", { class: "numbers-dialog", "aria-labelledby": "numbers_dialog_title" }, h("form", {
+        onsubmit: async (event) => {
+            event.preventDefault();
+            showFormMessage(message, "");
+            submit.disabled = true;
+            try {
+                await api("POST", "unlock", { password: password.value });
+            } catch (e) {
+                showFormMessage(message, e.message);
+                submit.disabled = false;
+                password.select();
+                return;
+            }
+            dialog.close();
+            onNumbersShown();
+        }
+    },
+        h("p", { class: "numbers-dialog-title", id: "numbers_dialog_title" }, icon("eye"), "Show numbers"),
+        // For password managers: the account the password belongs to.
+        h("input", { type: "text", name: "username", autocomplete: "username", value: session.email, hidden: true, tabindex: -1 }),
+        h("label", { for: "numbers_password" }, "Enter your password"),
+        password,
+        message,
+        h("p", { class: "numbers-dialog-buttons" },
+            h("button", { type: "button", class: "btn btn-default", onclick: () => dialog.close() }, "Cancel"),
+            submit
+        )
+    ));
+    // A click on the dimmed page around the popup closes it, like Cancel and Esc.
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    // However it closes, nothing typed is kept.
+    dialog.addEventListener("close", () => {
+        password.value = "";
+        showFormMessage(message, "");
+        submit.disabled = false;
+    });
+    return dialog;
+}
+
+let relockTimer = null;
+
+/** When an answer's numbers are shown, run onRelock once their time is up, so the page hides them again. */
+function scheduleRelock(data, onRelock) {
+    clearTimeout(relockTimer);
+    if (!data.locked) {
+        relockTimer = setTimeout(onRelock, data.unlockedFor * 1000);
+    }
+}
+
 /** Show the loading animation in a section while it fetches. */
 function showLoading(container) {
     container.replaceChildren(h("img", { src: LOADING_GIF, alt: "Loading" }));

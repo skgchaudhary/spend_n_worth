@@ -15,10 +15,39 @@ const chartsReady = window.google && google.charts ? google.charts.load("current
     setUpAmountBox(document.getElementById("amount"));
     setUpDateRange();
     document.getElementById("refresh").addEventListener("click", getSpendRecords);
-    document.getElementById("refreshdailytotalspends").addEventListener("click", getDailyTotalSpends);
+    document.getElementById("refreshdailytotalspends").addEventListener("click", () => getDailyTotalSpends(true));
     loadSpendTypes();
     getSpendRecords();
 })();
+
+/* ------------------------------------------------------------------ */
+/* Hidden numbers                                                      */
+/* ------------------------------------------------------------------ */
+
+// Whether the daily or weekday totals have been loaded, so showing or hiding the numbers reloads them too.
+let totalsLoaded = false;
+
+/** After the numbers are shown or hidden (or their time is up), reload every section that has amounts. */
+function refreshNumbers() {
+    getSpendRecords();
+    if (totalsLoaded) {
+        getDailyTotalSpends(false);
+    }
+}
+
+/**
+ * The Show numbers / Hide numbers button above the date range. Redrawn only when the state
+ * changes, so it doesn't flicker or lose focus when a section reloads.
+ */
+function showNumbersControl(data) {
+    scheduleRelock(data, refreshNumbers);
+    const box = document.getElementById("numbers_lock");
+    const state = data.locked ? "locked" : "shown";
+    if (box.dataset.state !== state) {
+        box.dataset.state = state;
+        box.replaceChildren(numbersControl(data.locked, refreshNumbers));
+    }
+}
 
 /* ------------------------------------------------------------------ */
 /* Record a spend                                                      */
@@ -139,10 +168,11 @@ async function getSpendRecords() {
         showError(container, e.message);
         return;
     }
+    showNumbersControl(data);
 
     const summaryRows = data.summary.map((r) => h("tr", null,
         h("td", null, r.type),
-        h("td", { align: "right" }, money(r.amount))
+        h("td", { align: "right" }, moneyOrMasked(r.amount))
     ));
     container.replaceChildren(
         spendDetails(data),
@@ -150,10 +180,14 @@ async function getSpendRecords() {
         h("table", { class: "table table-bordered", id: "spend_summary" }, h("tbody", null,
             h("tr", null, h("th", null, "Spend Type"), h("th", null, "Amount")),
             summaryRows,
-            h("tr", { id: "total" }, h("td", null, h("strong", null, "Total")), h("td", { align: "right" }, h("strong", null, money(data.total))))
+            h("tr", { id: "total" }, h("td", null, h("strong", null, "Total")), h("td", { align: "right" }, h("strong", null, moneyOrMasked(data.total))))
         ))
     );
-    drawChart(data.summary);
+    if (data.locked) {
+        clearChart(); // the slices would show how the hidden amounts compare
+    } else {
+        drawChart(data.summary);
+    }
 }
 
 // Whether Spend Details is open. Kept across refreshes, so discarding a spend doesn't close the list.
@@ -172,7 +206,7 @@ function spendDetails(data) {
             label,
             h("span", { class: "spend-toggle-count" }, count + (count === 1 ? " transaction" : " transactions"))
         ),
-        h("strong", { class: "spend-toggle-total" }, "₹" + money(data.total)),
+        h("strong", { class: "spend-toggle-total" }, data.locked ? masked() : "₹" + money(data.total)),
         icon("chevron")
     );
     const rows = data.details.map((r) => {
@@ -181,7 +215,7 @@ function spendDetails(data) {
             h("td", { class: "spend-when" }, r.weekday, h("br"), date, h("br"), (time || "").slice(0, 5)),
             h("td", null, r.type),
             h("td", null, r.description),
-            h("td", { class: "spend-amount" }, r.amount),
+            h("td", { class: "spend-amount" }, r.amount === undefined ? masked() : r.amount),
             h("td", { class: "spend-discard-cell" }, h("button", {
                 type: "button",
                 class: "spend-discard",
@@ -212,34 +246,18 @@ function spendDetails(data) {
     return h("div", { class: "spend-details" }, toggle, panel);
 }
 
-// Line icons on a 24x24 grid, drawn in the text colour.
-const ICON_PATHS = {
-    receipt: ["M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z", "M9 8h6", "M9 12h6", "M9 16h3"],
-    chevron: ["M6 9l6 6 6-6"],
-    trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v6", "M14 11v6"]
-};
-
-/** An SVG icon. h() can't make it: SVG elements need their own namespace. */
-function icon(name) {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("class", "line-icon " + name);
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
-    ICON_PATHS[name].forEach((d) => {
-        const path = document.createElementNS(ns, "path");
-        path.setAttribute("d", d);
-        svg.append(path);
-    });
-    return svg;
-}
+// Counts the charts asked for, so a chart that finishes loading after the numbers were hidden isn't drawn.
+let chartRequest = 0;
 
 function drawChart(summary) {
+    const request = ++chartRequest;
     if (!chartsReady) {
         return;
     }
     chartsReady.then(() => {
+        if (request !== chartRequest) {
+            return;
+        }
         const rows = [["Spend Type", "Amount"]].concat(summary.map((r) => [r.type, r.amount]));
         const chart = new google.visualization.PieChart(document.getElementById("piechart"));
         chart.draw(google.visualization.arrayToDataTable(rows), {
@@ -250,6 +268,11 @@ function drawChart(summary) {
             is3D: true
         });
     });
+}
+
+function clearChart() {
+    chartRequest++;
+    document.getElementById("piechart").replaceChildren();
 }
 
 async function discardSpendRecord(id) {
@@ -269,7 +292,8 @@ async function discardSpendRecord(id) {
 /* Daily and weekday totals                                            */
 /* ------------------------------------------------------------------ */
 
-async function getDailyTotalSpends() {
+/** Load the daily or weekday totals; scroll to them when the user asked for them. */
+async function getDailyTotalSpends(scroll) {
     const container = document.getElementById("dailytotalspends");
     showLoading(container);
     const route = document.getElementById("weekday_total_spends").checked ? "totals/weekday" : "totals/daily";
@@ -280,11 +304,15 @@ async function getDailyTotalSpends() {
         showError(container, e.message);
         return;
     }
+    totalsLoaded = true;
+    showNumbersControl(data);
     container.replaceChildren(h("table", { class: "table table-bordered", id: "totals_table" }, h("tbody", null,
         h("tr", null, h("th", null, "Date"), h("th", null, "Amount")),
-        data.rows.map((r) => h("tr", null, h("td", null, r.label), h("td", { align: "right" }, money(r.amount)))),
-        h("tr", { class: "total-row" }, h("td", null, h("strong", null, "Total")), h("td", { align: "right" }, h("strong", null, money(data.total)))),
-        h("tr", { class: "total-row" }, h("td", null, h("strong", null, "Overall Average")), h("td", { align: "right" }, h("strong", null, money(data.average))))
+        data.rows.map((r) => h("tr", null, h("td", null, r.label), h("td", { align: "right" }, moneyOrMasked(r.amount)))),
+        h("tr", { class: "total-row" }, h("td", null, h("strong", null, "Total")), h("td", { align: "right" }, h("strong", null, moneyOrMasked(data.total)))),
+        h("tr", { class: "total-row" }, h("td", null, h("strong", null, "Overall Average")), h("td", { align: "right" }, h("strong", null, moneyOrMasked(data.average))))
     )));
-    container.scrollIntoView();
+    if (scroll) {
+        container.scrollIntoView();
+    }
 }
