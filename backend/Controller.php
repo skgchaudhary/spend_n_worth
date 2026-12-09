@@ -63,8 +63,7 @@ final class Controller
 
         $this->loginAttemptsTable($pdo);
         if ($this->loginThrottled($pdo, $ip, $email)) {
-            $minutes = (int) ceil(((int) (app_config()['login_window_seconds'] ?? 900)) / 60);
-            api_error(429, "Too many failed attempts. Try again in $minutes minutes.");
+            api_error(429, $this->throttledMessage());
         }
 
         $stmt = $pdo->prepare('SELECT email, pwd FROM users WHERE email = :email LIMIT 1');
@@ -73,19 +72,7 @@ final class Controller
 
         $ok = false;
         if ($row) {
-            $stored = (string) $row['pwd'];
-            if (password_get_info($stored)['algoName'] !== 'unknown') {
-                $ok = password_verify($password, $stored);
-                if ($ok && password_needs_rehash($stored, PASSWORD_DEFAULT)) {
-                    $this->savePasswordHash($pdo, $row['email'], $password);
-                }
-            } else {
-                // Old plain-text password: compare in constant time, then replace it with a hash.
-                $ok = hash_equals($stored, $password);
-                if ($ok) {
-                    $this->savePasswordHash($pdo, $row['email'], $password);
-                }
-            }
+            $ok = $this->checkPassword($pdo, (string) $row['email'], (string) $row['pwd'], $password);
         } else {
             // Spend the same time as a real check, so response time doesn't reveal which emails exist.
             password_hash($password, PASSWORD_DEFAULT);
@@ -311,9 +298,24 @@ final class Controller
     /**
      * GET networth: every asset or debt with its yield and its value after the yield
      * ("amortized"), plus the total, the total after yields (amortization) and the difference (profit).
+     *
+     * The numbers are sent only while they are unlocked (POST networth/unlock), and the answer
+     * then says for how many more seconds (unlockedFor). While locked it holds the assets'
+     * ids and names only: {"locked": true, "assets": [{"id": 2, "name": "..."}]}.
      */
     public function listNetWorth(array $in): array
     {
+        $unlockedFor = $this->netWorthUnlockedFor();
+        if ($unlockedFor === 0) {
+            $stmt = db()->prepare('SELECT id, name FROM networth WHERE user = :user ORDER BY id');
+            $stmt->execute([':user' => $this->user]);
+            $assets = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $assets[] = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
+            }
+            return ['locked' => true, 'assets' => $assets];
+        }
+
         $stmt = db()->prepare('
             SELECT networth.id, networth.name, networth.amount, networthyield.percent
                 FROM networth
@@ -340,6 +342,8 @@ final class Controller
             $amortization += $amortized;
         }
         return [
+            'locked'       => false,
+            'unlockedFor'  => $unlockedFor,
             'assets'       => $assets,
             'total'        => money_value($total),
             'amortization' => money_value($amortization),
@@ -403,9 +407,93 @@ final class Controller
         return ['ok' => true];
     }
 
+    /**
+     * POST networth/unlock {password}: the user's login password shows the net worth numbers for
+     * networth_unlock_seconds (config.php), in this session only. A wrong password counts as a
+     * failed login, so guessing it is paused the same way.
+     */
+    public function unlockNetWorth(array $in): array
+    {
+        $password = $in['password'] ?? '';
+        if (!is_string($password) || $password === '' || strlen($password) > 1024) {
+            api_error(400, 'Enter your password.');
+        }
+
+        $pdo   = db();
+        $ip    = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $email = (string) $this->user;
+
+        $this->loginAttemptsTable($pdo);
+        if ($this->loginThrottled($pdo, $ip, $email)) {
+            api_error(429, $this->throttledMessage());
+        }
+
+        $stmt = $pdo->prepare('SELECT email, pwd FROM users WHERE email = :email LIMIT 1');
+        $stmt->execute([':email' => $email]);
+        $row = $stmt->fetch();
+        if (!$row || !$this->checkPassword($pdo, (string) $row['email'], (string) $row['pwd'], $password)) {
+            $this->loginRecordFailure($pdo, $ip, $email);
+            api_error(400, 'Wrong password.');
+        }
+
+        $this->loginClearFailures($pdo, $ip, $email);
+        $seconds = $this->netWorthUnlockSeconds();
+        $_SESSION['networth_unlocked_until'] = time() + $seconds;
+        return ['ok' => true, 'unlockedFor' => $seconds];
+    }
+
+    /** POST networth/lock: hides the net worth numbers again before their time is up. */
+    public function lockNetWorth(array $in): array
+    {
+        unset($_SESSION['networth_unlocked_until']);
+        return ['ok' => true];
+    }
+
+    /** Seconds the net worth numbers stay visible in this session; 0 while they are locked. */
+    private function netWorthUnlockedFor(): int
+    {
+        $until = $_SESSION['networth_unlocked_until'] ?? 0;
+        if (!is_int($until)) {
+            return 0;
+        }
+        return min(max(0, $until - time()), $this->netWorthUnlockSeconds());
+    }
+
+    private function netWorthUnlockSeconds(): int
+    {
+        return max(1, (int) (app_config()['networth_unlock_seconds'] ?? 300));
+    }
+
     /* -------------------------------------------------------------- */
     /* Login helpers                                                   */
     /* -------------------------------------------------------------- */
+
+    /**
+     * Whether $password is the user's password. A stored plain-text password (the old scheme) or
+     * an outdated hash is replaced with a fresh hash once it matches.
+     */
+    private function checkPassword(PDO $pdo, string $email, string $stored, string $password): bool
+    {
+        if (password_get_info($stored)['algoName'] !== 'unknown') {
+            $ok = password_verify($password, $stored);
+            if ($ok && password_needs_rehash($stored, PASSWORD_DEFAULT)) {
+                $this->savePasswordHash($pdo, $email, $password);
+            }
+            return $ok;
+        }
+        // Old plain-text password: compare in constant time, then replace it with a hash.
+        $ok = hash_equals($stored, $password);
+        if ($ok) {
+            $this->savePasswordHash($pdo, $email, $password);
+        }
+        return $ok;
+    }
+
+    private function throttledMessage(): string
+    {
+        $minutes = (int) ceil(((int) (app_config()['login_window_seconds'] ?? 900)) / 60);
+        return "Too many failed attempts. Try again in $minutes minutes.";
+    }
 
     private function savePasswordHash(PDO $pdo, string $email, string $password): void
     {

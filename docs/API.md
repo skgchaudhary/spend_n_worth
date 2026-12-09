@@ -11,7 +11,7 @@ The backend is a small JSON API that the frontend's pages call. This page descri
 - [Session and login](#session-and-login): `session`, `login`, `logout`
 - [Spends](#spends): `spend-types`, `spends` (list and record), `spends/discard`
 - [Totals](#totals): `totals/daily`, `totals/weekday`
-- [Net worth](#net-worth): `networth` (list and save), `networth/delete`
+- [Net worth](#net-worth): `networth` (list and save), `networth/delete`, `networth/unlock`, `networth/lock`
 - [Summary table](#summary-table)
 
 ## Calling the API
@@ -64,7 +64,7 @@ An error answers with an HTTP error status and a message that is safe to show to
 | `404` | An unknown route ("Unknown endpoint."), or an asset that isn't the user's ("Asset not found."). |
 | `405` | The route exists, but not with this method. The `Allow` header lists the methods it takes. |
 | `415` | A POST whose body isn't sent as JSON. |
-| `429` | Logins from this network are paused after too many failures. |
+| `429` | Logins from this network are paused after too many failures. So is [`networth/unlock`](#post-networthunlock), whose wrong passwords count as failed logins. |
 | `500` | An unexpected error: "Something went wrong. Please try again." With `debug` on in `config.php`, the answer also has a `detail` field. |
 | `503` | The database can't be reached: "Cannot reach the database right now. Please try again later." |
 
@@ -183,8 +183,17 @@ One row per day of the week that has spends, ordered Sunday, Saturday, Friday �
 
 Every asset and debt of the user, in the order they were added. Login needed.
 
+The numbers are sent only while they are unlocked with the user's password ([`networth/unlock`](#post-networthunlock)). Until then the answer has the ids and names only, and no totals:
+
+```json
+{"locked": true, "assets": [{"id": 2, "name": "Fixed deposit"}, {"id": 5, "name": "Car loan"}]}
+```
+
+Once unlocked:
+
 ```json
 {
+  "locked": false, "unlockedFor": 287,
   "assets": [
     {"id": 2, "name": "Fixed deposit", "amount": "500000.00", "percent": "7.10", "amortized": 535500},
     {"id": 5, "name": "Car loan", "amount": "-280000.00", "percent": "9.00", "amortized": -305200}
@@ -196,6 +205,7 @@ Every asset and debt of the user, in the order they were added. Login needed.
 - `amount` and `percent` are strings with two decimals, exactly as stored. `percent` is `"0.00"` when no yield was saved.
 - `amortized` is the amount plus its yield: `amount × (1 + percent / 100)`.
 - `total` is the sum of the amounts, `amortization` the sum of the `amortized` values, and `profit` is `amortization − total`.
+- `unlockedFor` is the number of seconds before the numbers are locked again.
 
 ### POST networth
 
@@ -217,6 +227,21 @@ Body: `{"id": 7}`. Login needed. Deletes the asset and its yield, permanently.
 - **200:** `{"ok": true}`, also when the id isn't one of the user's assets. Another account's asset never changes.
 - **400** "Invalid asset." when `id` isn't a positive whole number.
 
+### POST networth/unlock
+
+Body: `{"password": "…"}`, the user's login password. Login needed. Unlocks the numbers in [`networth`](#get-networth) for `networth_unlock_seconds` (5 minutes by default; see [config.php](SETUP.md#configphp)), in this session only. A new login always starts locked.
+
+- **200:** `{"ok": true, "unlockedFor": 300}`.
+- **400** "Enter your password." when `password` is missing, empty, or not text. This isn't counted as a failed attempt.
+- **400** "Wrong password." A wrong password counts as a failed login for this email and network, and a correct one clears those failures.
+- **429** "Too many failed attempts. Try again in N minutes." when logins are paused (see [Errors](#errors)).
+
+### POST networth/lock
+
+No body needed. Login needed. Locks the numbers again before their time is up.
+
+- **200:** `{"ok": true}`.
+
 ## Summary table
 
 | Method | Route | Login | Body or parameters | Answer |
@@ -230,9 +255,11 @@ Body: `{"id": 7}`. Login needed. Deletes the asset and its yield, permanently.
 | POST | `spends/discard` | yes | `id` | `ok` |
 | GET | `totals/daily` | yes | `limit` | `rows`, `total`, `average` |
 | GET | `totals/weekday` | yes | `limit` | `rows`, `total`, `average` |
-| GET | `networth` | yes | | `assets`, `total`, `amortization`, `profit` |
+| GET | `networth` | yes | | `locked`, `assets`; once unlocked also `unlockedFor`, `total`, `amortization`, `profit` |
 | POST | `networth` | yes | `id`, `name`, `amount`, `percent` | `id` |
 | POST | `networth/delete` | yes | `id` | `ok` |
+| POST | `networth/unlock` | yes | `password` | `ok`, `unlockedFor` |
+| POST | `networth/lock` | yes | | `ok` |
 
 The route table is at the top of `backend/index.php`, and each route's code is the matching method in `backend/Controller.php`.
 

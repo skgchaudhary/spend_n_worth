@@ -160,7 +160,7 @@ How much you spend on each day of the week, Sunday first, across all your spends
 
 ## 7. Net Worth
 
-Click **Net Worth** in the tabs; **Spendings**, or the logo, takes you back. The list of assets loads by itself.
+Click **Net Worth** in the tabs; **Spendings**, or the logo, takes you back. The list of assets loads by itself, with the numbers hidden until you enter your password (see [Showing the numbers](#showing-the-numbers)).
 
 ![Net Worth page](images/networth.png)
 
@@ -179,6 +179,18 @@ At the bottom of the table:
 | **Amortization** | The total of the green values, which is what your net worth becomes after the yields. |
 | **Profit** | Amortization minus Total, which is how much the yields add (or cost). |
 
+### Showing the numbers
+
+When you open the page, the asset names are listed but every amount, yield and total shows as dots (••••••). This keeps them private from anyone who sees your screen or uses your device while you are logged in.
+
+1. Type your password, the one you log in with, in **Enter your password to see the numbers**.
+2. Click **Show**, or press Enter.
+
+The numbers then show for **5 minutes**, after which they hide again by themselves. To hide them sooner, click **Hide numbers** above the table. Logging out hides them too, and every new login starts with them hidden.
+
+- A wrong password shows **Wrong password.** under the box. Wrong passwords count as failed logins, so after 5 of them both showing the numbers and logging in are paused for 15 minutes (see [Logging in](#1-logging-in)).
+- While the numbers are hidden, the pencil is not shown, because editing needs the current values. You can still add an asset, and delete one with ✖.
+
 ### Adding an asset
 
 Click **Add An Asset** to open the form, and click it again to close it. Enter:
@@ -191,7 +203,7 @@ Then click **Submit**. The page reloads with the new row. The largest amount is 
 
 ### Editing an asset
 
-Click the pencil next to it. The form opens with its current values. Change them and click **Submit**.
+[Show the numbers](#showing-the-numbers) first, then click the pencil next to the asset. The form opens with its current values. Change them and click **Submit**. If the numbers hide again before you submit, the form is cleared and closed, so its amount doesn't stay on screen.
 
 ![Editing an asset](images/networth-edit.png)
 
@@ -236,6 +248,8 @@ Messages show in red where the problem is:
 | Enter an asset name of up to 100 characters. | Fill in **Asset Name**. |
 | Amount and yield must be numbers. | Fix **Amount** or **Yield (%)**. |
 | Asset not found. | The asset was deleted, perhaps in another tab. Reload the page. |
+| Enter your password. | Type your password in the box above the Net Worth table before clicking **Show**. |
+| Wrong password. | Type the password you log in with. See [Showing the numbers](#showing-the-numbers). |
 | Cannot reach the server. Check your connection and try again. | Your device is offline, or the site is down. Check your connection and try again. |
 | Cannot reach the database right now. Please try again later. | A problem on the server. Try again later, or tell whoever runs the site. |
 | Something went wrong. Please try again. | An unexpected error. Try again; if it keeps happening, tell whoever runs the site. |
@@ -245,6 +259,7 @@ Messages show in red where the problem is:
 - **Your password** is stored only as a secure hash, never as readable text.
 - **Connections** are always HTTPS, so your password and data are encrypted on the way.
 - **Other accounts** can't see or change your spends or net worth, even by editing the page's address or requests.
+- **Net worth numbers** are sent to your browser only after you enter your password on the Net Worth page, and only for 5 minutes at a time. See [Showing the numbers](#showing-the-numbers).
 - **Password guessing** is slowed by pausing logins after repeated failures, as described in [Logging in](#1-logging-in).
 - **Forms** carry a one-time token, so another website can't submit them while you are logged in.
 - **Logging out** and the automatic time limits end the session on the server, so an old session can't be reused.

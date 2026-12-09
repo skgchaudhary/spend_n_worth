@@ -29,7 +29,7 @@
 <li><a href="#session-and-login">Session and login</a>: <code>session</code>, <code>login</code>, <code>logout</code></li>
 <li><a href="#spends">Spends</a>: <code>spend-types</code>, <code>spends</code> (list and record), <code>spends/discard</code></li>
 <li><a href="#totals">Totals</a>: <code>totals/daily</code>, <code>totals/weekday</code></li>
-<li><a href="#net-worth">Net worth</a>: <code>networth</code> (list and save), <code>networth/delete</code></li>
+<li><a href="#net-worth">Net worth</a>: <code>networth</code> (list and save), <code>networth/delete</code>, <code>networth/unlock</code>, <code>networth/lock</code></li>
 <li><a href="#summary-table">Summary table</a></li>
 </ul>
 <h2 id="calling-the-api">Calling the API<a class="anchor" href="#calling-the-api" aria-label="Link to this section">#</a></h2>
@@ -72,7 +72,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td><code>404</code></td><td>An unknown route (&quot;Unknown endpoint.&quot;), or an asset that isn't the user's (&quot;Asset not found.&quot;).</td></tr>
 <tr><td><code>405</code></td><td>The route exists, but not with this method. The <code>Allow</code> header lists the methods it takes.</td></tr>
 <tr><td><code>415</code></td><td>A POST whose body isn't sent as JSON.</td></tr>
-<tr><td><code>429</code></td><td>Logins from this network are paused after too many failures.</td></tr>
+<tr><td><code>429</code></td><td>Logins from this network are paused after too many failures. So is <a href="#post-networthunlock"><code>networth/unlock</code></a>, whose wrong passwords count as failed logins.</td></tr>
 <tr><td><code>500</code></td><td>An unexpected error: &quot;Something went wrong. Please try again.&quot; With <code>debug</code> on in <code>config.php</code>, the answer also has a <code>detail</code> field.</td></tr>
 <tr><td><code>503</code></td><td>The database can't be reached: &quot;Cannot reach the database right now. Please try again later.&quot;</td></tr>
 </tbody>
@@ -156,7 +156,11 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <h2 id="net-worth">Net worth<a class="anchor" href="#net-worth" aria-label="Link to this section">#</a></h2>
 <h3 id="get-networth">GET networth<a class="anchor" href="#get-networth" aria-label="Link to this section">#</a></h3>
 <p>Every asset and debt of the user, in the order they were added. Login needed.</p>
+<p>The numbers are sent only while they are unlocked with the user's password (<a href="#post-networthunlock"><code>networth/unlock</code></a>). Until then the answer has the ids and names only, and no totals:</p>
+<pre><code class="language-json">{&quot;locked&quot;: true, &quot;assets&quot;: [{&quot;id&quot;: 2, &quot;name&quot;: &quot;Fixed deposit&quot;}, {&quot;id&quot;: 5, &quot;name&quot;: &quot;Car loan&quot;}]}</code></pre>
+<p>Once unlocked:</p>
 <pre><code class="language-json">{
+  &quot;locked&quot;: false, &quot;unlockedFor&quot;: 287,
   &quot;assets&quot;: [
     {&quot;id&quot;: 2, &quot;name&quot;: &quot;Fixed deposit&quot;, &quot;amount&quot;: &quot;500000.00&quot;, &quot;percent&quot;: &quot;7.10&quot;, &quot;amortized&quot;: 535500},
     {&quot;id&quot;: 5, &quot;name&quot;: &quot;Car loan&quot;, &quot;amount&quot;: &quot;-280000.00&quot;, &quot;percent&quot;: &quot;9.00&quot;, &quot;amortized&quot;: -305200}
@@ -167,6 +171,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <li><code>amount</code> and <code>percent</code> are strings with two decimals, exactly as stored. <code>percent</code> is <code>&quot;0.00&quot;</code> when no yield was saved.</li>
 <li><code>amortized</code> is the amount plus its yield: <code>amount × (1 + percent / 100)</code>.</li>
 <li><code>total</code> is the sum of the amounts, <code>amortization</code> the sum of the <code>amortized</code> values, and <code>profit</code> is <code>amortization − total</code>.</li>
+<li><code>unlockedFor</code> is the number of seconds before the numbers are locked again.</li>
 </ul>
 <h3 id="post-networth">POST networth<a class="anchor" href="#post-networth" aria-label="Link to this section">#</a></h3>
 <p>Adds an asset, or changes one. Login needed.</p>
@@ -186,6 +191,19 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>, also when the id isn't one of the user's assets. Another account's asset never changes.</li>
 <li><strong>400</strong> &quot;Invalid asset.&quot; when <code>id</code> isn't a positive whole number.</li>
 </ul>
+<h3 id="post-networthunlock">POST networth/unlock<a class="anchor" href="#post-networthunlock" aria-label="Link to this section">#</a></h3>
+<p>Body: <code>{&quot;password&quot;: &quot;…&quot;}</code>, the user's login password. Login needed. Unlocks the numbers in <a href="#get-networth"><code>networth</code></a> for <code>networth_unlock_seconds</code> (5 minutes by default; see <a href="setup.html#configphp">config.php</a>), in this session only. A new login always starts locked.</p>
+<ul>
+<li><strong>200:</strong> <code>{&quot;ok&quot;: true, &quot;unlockedFor&quot;: 300}</code>.</li>
+<li><strong>400</strong> &quot;Enter your password.&quot; when <code>password</code> is missing, empty, or not text. This isn't counted as a failed attempt.</li>
+<li><strong>400</strong> &quot;Wrong password.&quot; A wrong password counts as a failed login for this email and network, and a correct one clears those failures.</li>
+<li><strong>429</strong> &quot;Too many failed attempts. Try again in N minutes.&quot; when logins are paused (see <a href="#errors">Errors</a>).</li>
+</ul>
+<h3 id="post-networthlock">POST networth/lock<a class="anchor" href="#post-networthlock" aria-label="Link to this section">#</a></h3>
+<p>No body needed. Login needed. Locks the numbers again before their time is up.</p>
+<ul>
+<li><strong>200:</strong> <code>{&quot;ok&quot;: true}</code>.</li>
+</ul>
 <h2 id="summary-table">Summary table<a class="anchor" href="#summary-table" aria-label="Link to this section">#</a></h2>
 <table>
 <thead><tr><th>Method</th><th>Route</th><th>Login</th><th>Body or parameters</th><th>Answer</th></tr></thead>
@@ -199,9 +217,11 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <tr><td>POST</td><td><code>spends/discard</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
 <tr><td>GET</td><td><code>totals/daily</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
 <tr><td>GET</td><td><code>totals/weekday</code></td><td>yes</td><td><code>limit</code></td><td><code>rows</code>, <code>total</code>, <code>average</code></td></tr>
-<tr><td>GET</td><td><code>networth</code></td><td>yes</td><td></td><td><code>assets</code>, <code>total</code>, <code>amortization</code>, <code>profit</code></td></tr>
+<tr><td>GET</td><td><code>networth</code></td><td>yes</td><td></td><td><code>locked</code>, <code>assets</code>; once unlocked also <code>unlockedFor</code>, <code>total</code>, <code>amortization</code>, <code>profit</code></td></tr>
 <tr><td>POST</td><td><code>networth</code></td><td>yes</td><td><code>id</code>, <code>name</code>, <code>amount</code>, <code>percent</code></td><td><code>id</code></td></tr>
 <tr><td>POST</td><td><code>networth/delete</code></td><td>yes</td><td><code>id</code></td><td><code>ok</code></td></tr>
+<tr><td>POST</td><td><code>networth/unlock</code></td><td>yes</td><td><code>password</code></td><td><code>ok</code>, <code>unlockedFor</code></td></tr>
+<tr><td>POST</td><td><code>networth/lock</code></td><td>yes</td><td></td><td><code>ok</code></td></tr>
 </tbody>
 </table>
 <p>The route table is at the top of <code>backend/index.php</code>, and each route's code is the matching method in <code>backend/Controller.php</code>.</p>

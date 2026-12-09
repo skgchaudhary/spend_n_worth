@@ -118,6 +118,7 @@ backend/    .htaccess  .env  index.php  Controller.php  bootstrap.php  config.ph
 <tr><td><code>login_window_seconds</code></td><td><code>900</code></td><td>Period over which failed logins are counted (15 minutes).</td></tr>
 <tr><td><code>login_max_attempts_per_ip</code></td><td><code>10</code></td><td>Failed logins allowed from one IP address in that period.</td></tr>
 <tr><td><code>login_max_attempts_per_account</code></td><td><code>5</code></td><td>Failed logins allowed for one email from one IP address in that period.</td></tr>
+<tr><td><code>networth_unlock_seconds</code></td><td><code>300</code></td><td>Seconds the Net Worth numbers stay visible after the password is entered (5 minutes).</td></tr>
 <tr><td><code>debug</code></td><td><code>false</code></td><td><code>true</code> adds the full error details to the API's error answers (a <code>detail</code> field, visible in the browser's developer tools). Turn it on only briefly to find a problem, never on a live site for long.</td></tr>
 </tbody>
 </table>
@@ -159,10 +160,11 @@ DELETE FROM spendtype WHERE name = 'Random';</code></pre>
 </ol>
 <p>Bookmarks to the old <code>/index.php</code> and <code>/networth.php</code> still work: they redirect to the new pages. People who were logged in stay logged in.</p>
 <h2 id="testing">Testing<a class="anchor" href="#testing" aria-label="Link to this section">#</a></h2>
-<p><code>tests/api-test.sh</code> checks the whole backend and the site rules from the outside, with about 190 checks. It covers:</p>
+<p><code>tests/api-test.sh</code> checks the whole backend and the site rules from the outside, with about 220 checks. It covers:</p>
 <ul>
 <li>every endpoint;</li>
 <li>login, the password upgrade and login throttling;</li>
+<li>the password that shows the Net Worth numbers;</li>
 <li>sessions and their time limits;</li>
 <li>CSRF tokens;</li>
 <li>input validation and every error message;</li>
@@ -234,7 +236,7 @@ fi</code></pre>
 <tr><td><code>frontend/js/api.js</code></td><td>Shared by every page: calls the API, sends the CSRF token, goes to the login page when the session ends, and small helpers for building tables safely and formatting amounts.</td></tr>
 <tr><td><code>frontend/js/login.js</code></td><td>The login page's script.</td></tr>
 <tr><td><code>frontend/js/spendings.js</code></td><td>The Spendings page's script: the spend form and the amount box, the date range, the summary and pie chart, the details and discarding, and the daily and weekday totals.</td></tr>
-<tr><td><code>frontend/js/networth.js</code></td><td>The Net Worth page's script: the list, adding, editing and deleting.</td></tr>
+<tr><td><code>frontend/js/networth.js</code></td><td>The Net Worth page's script: the list, the password that shows the numbers, adding, editing and deleting.</td></tr>
 <tr><td><code>backend/index.php</code></td><td>The API's only public file. Matches each request to a route, checks the login and the CSRF token, calls the controller and sends back JSON.</td></tr>
 <tr><td><code>backend/Controller.php</code></td><td>One method per endpoint: login, logout, spends, totals and net worth. See the <a href="api.html">API reference</a>.</td></tr>
 <tr><td><code>backend/bootstrap.php</code></td><td>Shared by the backend: reads the settings and <code>.env</code>, sends JSON and the security headers, starts the session, and provides the database connection, login checks, CSRF tokens and input checks.</td></tr>
@@ -273,6 +275,7 @@ fi</code></pre>
 <ul>
 <li><strong>Passwords</strong> are hashed with PHP's <code>password_hash</code>. An old plain-text password is checked once and immediately replaced with a hash. Unknown emails take as long to check as real ones, so response times don't reveal which emails exist.</li>
 <li><strong>Login throttling</strong> counts failed attempts per IP address and per email in <code>login_attempts</code>, with the limits in <code>config.php</code>.</li>
+<li><strong>Net worth numbers</strong> are sent only after the password is entered again on the Net Worth page (<code>networth/unlock</code>), and only for <code>networth_unlock_seconds</code>. The unlock is kept in the session, so a new login starts locked. Wrong passwords count in <code>login_attempts</code> like failed logins.</li>
 <li><strong>Sessions</strong> use a cookie (<code>PEXSESSID</code>) marked HttpOnly and SameSite=Lax, and Secure over HTTPS. It is sent only to <code>/backend/</code>, so the pages themselves never receive it. The session ID changes at login, and the idle and absolute time limits end sessions on the server.</li>
 <li><strong>CSRF tokens:</strong> every change (<code>POST</code>) must carry the session's token in the <code>X-CSRF-Token</code> header, and its body must be JSON. Another site can't send either, so it can't make changes in your name. Logout needs the token too.</li>
 <li><strong>Access control:</strong> every query is limited to the logged-in account, and edits first check that the record belongs to it.</li>

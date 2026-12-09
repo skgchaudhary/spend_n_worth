@@ -96,6 +96,30 @@ h1, h2, h3, h4, h5 {
     font-size: 16px;
 }
 
+/* Net Worth: the password box that shows the numbers, the dots in their place, and the hide button. */
+.networth-unlock {
+    max-width: 420px;
+    margin: 0 auto 15px;
+}
+.networth-unlock-row {
+    display: flex;
+    gap: 8px;
+}
+.networth-unlock-row .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.networth-unlock .error {
+    margin: 8px 0 0;
+}
+.masked {
+    color: #777;
+    letter-spacing: 2px;
+}
+.networth-hide {
+    margin-bottom: 15px;
+}
+
 /* Line icons (spendings.js draws them as SVG in the text colour). */
 .line-icon {
     flex: none;
