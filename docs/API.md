@@ -92,7 +92,7 @@ Body: `{"email": "you@example.com", "password": "…"}`. No login needed, but th
 - **401** "Invalid email or password." for a wrong password, an unknown email or a malformed email: the message never says which.
 - **429** "Too many failed attempts. Try again in 15 minutes." after 5 failures for that email, or 10 for any emails, from the same IP address within 15 minutes. The limits are in `config.php`.
 
-A user whose stored password is still plain text is logged in once and the password is replaced with a hash. A successful login clears that email's failed attempts from that IP address. When someone is already logged in, `login` changes nothing and returns the current email.
+Only a password stored as a hash can log in: an account whose stored password isn't one, such as plain text typed into the database, gets the same 401. A successful login clears that email's failed attempts from that IP address. When someone is already logged in, `login` changes nothing and returns the current email.
 
 ### POST logout
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # api-test.sh: end-to-end tests of the backend API and the site rules: every endpoint,
-# login and throttling, sessions, CSRF, input validation, other users' data, and which
+# login, password hashes and throttling, sessions, CSRF, input validation, other users' data, and which
 # files the web server will and won't serve.
 #
 # Needs bash, curl, jq and the mariadb (or mysql) client, a running copy of the app, and the
@@ -91,10 +91,15 @@ sql "SET FOREIGN_KEY_CHECKS = 0;
      DROP TABLE IF EXISTS spendrecordsperiod, networthyield, networth, spendrecords, login_attempts, users, spendtype;
      SET FOREIGN_KEY_CHECKS = 1;" || { echo "Cannot reach the test database."; exit 2; }
 MYSQL_PWD="$DB_PASS" "$MYSQL" --no-defaults -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" "$DB_NAME" < "$ROOT/backend/schema.sql" || exit 2
+# Password hashes, made with password_hash(). bob's uses cost 4, older settings than PHP's default,
+# so his first login must re-save it. erin's password was typed in as plain text, so it must never work.
+ALICE_HASH='$2y$10$W9KzVdC6WLtqHxmb.TOVru6RumfpdTw0CbT/nlTGd2KNZUoUsKTra'  # alice-secret-pw
+BOB_HASH='$2y$04$7ndt08q7kD67ll.sOi9FtOh5cga3RMNAIX06UhZgOy7Zv9l1YV4kW'    # bob-secret-pw
+CAROL_HASH='$2y$10$TzjLL8.Oglhir/19PiOf2.NHL01qwPBYZb83HzVmGjhrc0g6S/dXC'  # carol-secret-pw
 sql "INSERT INTO spendtype(name) VALUES ('Travel'), ('Food'), ('Bills');
-     -- alice and bob still have old plain-text passwords; bob is the other user for ownership checks.
-     INSERT INTO users(email, pwd) VALUES ('alice@example.com', 'alice-old-plain-pw'), ('bob@example.com', 'bob-plain-pw'),
-                                          ('carol@example.com', 'carol-plain-pw');
+     -- bob is the other user for the ownership checks.
+     INSERT INTO users(email, pwd) VALUES ('alice@example.com', '$ALICE_HASH'), ('bob@example.com', '$BOB_HASH'),
+                                          ('carol@example.com', '$CAROL_HASH'), ('erin@example.com', 'erin-plain-pw');
      INSERT INTO spendrecords(spendtimestamp, spendtype, description, amount, user)
          VALUES ('2026-01-06 08:00:00', 'Food', 'bob lunch', 100.00, 'bob@example.com');
      INSERT INTO networth(name, amount, user) VALUES ('bob house', 5000000.00, 'bob@example.com');"
@@ -121,6 +126,7 @@ grep -qi "^content-security-policy: .*frame-ancestors 'none'" "$TMP/site.hdr"; o
 grep -qi "^x-content-type-options: nosniff" "$TMP/site.hdr"; ok $? "pages send X-Content-Type-Options: nosniff"
 for private in /backend/.env /backend/.env.example /backend/config.php /backend/bootstrap.php /backend/Controller.php \
                /backend/schema.sql /backend/.htaccess /.htaccess /.gitignore /dev-router.php /tests/api-test.sh \
+               /tools/hash-password.php \
                /docs/README.md /.git/config /backend/ /frontend/../backend/.env "/backend/%2eenv"; do
     code=$(site "$private")
     [ "$code" != 200 ] && ! grep -q 'DB_PASS\|<?php\|pex-test-pw' "$TMP/site"; ok $? "$private is not served (status $code)"
@@ -165,13 +171,13 @@ is "nothing was changed" "$(sql "SELECT CONCAT(COUNT(*), '|', SUM(amount)) FROM 
 
 echo "== Login"
 fresh_token alice
-call alice POST login '{"email": "alice@example.com", "password": "alice-old-plain-pw"}' -
+call alice POST login '{"email": "alice@example.com", "password": "alice-secret-pw"}' -
 is "login without the CSRF token -> 403" "$STATUS" 403
 is "403 message" "$(j .error)" "This page has expired. Refresh the page and try again."
-call alice POST login '{"email": "alice@example.com", "password": "alice-old-plain-pw"}' wrong-token
+call alice POST login '{"email": "alice@example.com", "password": "alice-secret-pw"}' wrong-token
 is "login with a wrong token -> 403" "$STATUS" 403
 STATUS=$("${CURL[@]}" -o /dev/null -w '%{http_code}' -c "$TMP/alice" -b "$TMP/alice" -H "X-CSRF-Token: $(cat "$TMP/alice.token")" \
-    --data 'email=alice@example.com&password=alice-old-plain-pw' "$API?route=login")
+    --data 'email=alice@example.com&password=alice-secret-pw' "$API?route=login")
 is "login sent as a form, not JSON -> 415" "$STATUS" 415
 call alice POST login 'not json';                  is "invalid JSON -> 400" "$STATUS" 400
 call alice POST login '"just a string"';           is "JSON that isn't an object -> 400" "$STATUS" 400
@@ -189,22 +195,24 @@ call alice POST login '{"email": "alice@example.com", "password": 12345}'
 is "password that isn't text -> 401" "$STATUS" 401
 is "malformed attempts are not counted" "$(sql "SELECT COUNT(*) FROM login_attempts")" "$BEFORE"
 is "the two real failures were counted" "$BEFORE" 2
+call alice POST login "$(jq -nc --arg p "$ALICE_HASH" '{email: "alice@example.com", password: $p}')"
+is "the stored hash itself doesn't work as the password" "$STATUS" 401
 OLD_TOKEN=$(cat "$TMP/alice.token"); OLD_SID=$(sid alice)
-call alice POST login '{"email": "alice@example.com", "password": "alice-old-plain-pw"}'
+call alice POST login '{"email": "alice@example.com", "password": "alice-secret-pw"}'
 is "correct password -> 200" "$STATUS" 200
 is "login answers with the email" "$(j .email)" "alice@example.com"
 [ "$OLD_SID" != "$(sid alice)" ]; ok $? "session ID changes at login (no session fixation)"
 j .csrfToken > "$TMP/alice.token"
 [ "$OLD_TOKEN" != "$(cat "$TMP/alice.token")" ]; ok $? "login gives a new CSRF token"
-P=$(sql "SELECT pwd FROM users WHERE email = 'alice@example.com'")
-case "$P" in '$2y$'*) r=0;; *) r=1;; esac; ok $r "plain-text password upgraded to a bcrypt hash"
 is "alice's failed attempts were cleared" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 0
 call alice GET session
 is "session shows alice logged in" "$(j .loggedIn)|$(j .email)" "true|alice@example.com"
 call alice POST spends/discard '{"id": 1}' "$OLD_TOKEN"
 is "the token from before login no longer works" "$STATUS" 403
-call alice POST login '{"email": "bob@example.com", "password": "bob-plain-pw"}'
+call alice POST login '{"email": "bob@example.com", "password": "bob-secret-pw"}'
 is "login while logged in keeps the current user" "$STATUS|$(j .email)" "200|alice@example.com"
+login erin erin@example.com erin-plain-pw
+is "a password stored as plain text never works, and gets the usual message" "$STATUS|$(j .error)" "401|Invalid email or password."
 
 echo "== Spend types"
 call alice GET spend-types
@@ -283,10 +291,10 @@ is "show numbers with a wrong password -> 400" "$STATUS|$(j .error)" "400|Wrong 
 is "the wrong password counts as a failed login" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 1
 call alice POST unlock '{"password": ""}'
 is "show numbers with no password -> 400" "$STATUS|$(j .error)" "400|Enter your password."
-call alice POST unlock '{"password": "alice-old-plain-pw"}' -
+call alice POST unlock '{"password": "alice-secret-pw"}' -
 is "show numbers without the CSRF token -> 403" "$STATUS" 403
 call alice GET "totals/weekday&limit=all";           is "still hidden" "$(j .locked)" true
-call alice POST unlock '{"password": "alice-old-plain-pw"}'
+call alice POST unlock '{"password": "alice-secret-pw"}'
 is "show numbers with the login password -> 200" "$STATUS|$(j .ok)|$(j '.unlockedFor > 0')" "200|true|true"
 is "and the failed attempt is cleared" "$(sql "SELECT COUNT(*) FROM login_attempts WHERE email = 'alice@example.com'")" 0
 
@@ -329,9 +337,9 @@ call alice GET "totals/daily";              is "no limit -> 400" "$STATUS" 400
 call alice GET "totals/weekday&limit=-3";   is "negative limit -> 400" "$STATUS" 400
 
 echo "== A new user with no data"
-login carol carol@example.com carol-plain-pw;  is "carol logs in" "$STATUS" 200
+login carol carol@example.com carol-secret-pw;  is "carol logs in" "$STATUS" 200
 call carol GET networth;                       is "no assets, hidden: nothing listed, no numbers" "$(j .locked)|$(j '.assets | length')|$(j 'has("total")')" "true|0|false"
-call carol POST unlock '{"password": "carol-plain-pw"}'
+call carol POST unlock '{"password": "carol-secret-pw"}'
 call carol GET "totals/daily&limit=30";        is "no spends: empty totals, no divide-by-zero" "$STATUS|$(j '.rows | length')|$(j .total)|$(j .average)" "200|0|0|0"
 call carol GET networth;                       is "no assets: zero totals" "$(j '.assets | length')|$(j .total)|$(j .amortization)|$(j .profit)" "0|0|0|0"
 call carol POST spends "$(spend 2026-01-05T10:00 Bills 'Largest allowed' 99999999.99)"
@@ -348,7 +356,7 @@ call alice POST lock;                                is "hide numbers -> 200" "$
 call alice GET networth
 is "list -> 200, hidden until the password is entered" "$STATUS|$(j .locked)" "200|true"
 is "hidden: ids only, no names or totals" "$(j '[.assets[] | keys] | flatten | unique | join(",")')|$(j '.assets | length')|$(j 'has("total")')" "id|2|false"
-call alice POST unlock '{"password": "alice-old-plain-pw"}'; is "show the numbers again" "$STATUS" 200
+call alice POST unlock '{"password": "alice-secret-pw"}'; is "show the numbers again" "$STATUS" 200
 call alice GET networth
 is "list -> 200" "$STATUS" 200
 is "unlocked, with the seconds left" "$(j .locked)|$(j '.unlockedFor > 0')" "false|true"
@@ -390,22 +398,43 @@ echo "== Login throttling"
 sql "DELETE FROM login_attempts"
 for i in 1 2 3 4 5; do login bob bob@example.com "guess$i"; done
 is "5th wrong password -> 401" "$STATUS" 401
-login bob bob@example.com bob-plain-pw
+login bob bob@example.com bob-secret-pw
 is "6th try is paused, even with the right password" "$STATUS|$(j .error)" "429|Too many failed attempts. Try again in 15 minutes."
-is "and bob was not logged in" "$(sql "SELECT pwd FROM users WHERE email = 'bob@example.com'")" "bob-plain-pw"
+is "and bob was not logged in (his hash is untouched)" "$(sql "SELECT pwd FROM users WHERE email = 'bob@example.com'")" "$BOB_HASH"
 sql "DELETE FROM login_attempts WHERE email = 'bob@example.com'"
-login bob bob@example.com bob-plain-pw
+login bob bob@example.com bob-secret-pw
 is "bob logs in once the window has passed" "$STATUS|$(j .email)" "200|bob@example.com"
+P=$(sql "SELECT pwd FROM users WHERE email = 'bob@example.com'")
+[ "$P" != "$BOB_HASH" ] && case "$P" in '$2y$04$'*) false;; '$2y$'*) true;; *) false;; esac
+ok $? "bob's cost-4 hash was re-saved as a hash with the current settings" "$P"
+call bob POST unlock '{"password": "bob-secret-pw"}'; is "and his password works with the new hash" "$STATUS" 200
+call bob POST lock
 for i in 1 2 3 4 5; do call bob POST unlock "{\"password\": \"guess$i\"}"; done
 is "5th wrong password to show net worth -> 400" "$STATUS|$(j .error)" "400|Wrong password."
-call bob POST unlock '{"password": "bob-plain-pw"}'
+call bob POST unlock '{"password": "bob-secret-pw"}'
 is "6th is paused like a login, even with the right password" "$STATUS|$(j .error)" "429|Too many failed attempts. Try again in 15 minutes."
 call bob GET networth;                    is "and bob's numbers stay hidden" "$(j .locked)" true
 sql "DELETE FROM login_attempts"
 for i in 1 2 3 4 5 6 7 8 9 10; do login anon "user$i@example.com" wrong; done
-login dave alice@example.com alice-old-plain-pw
+login dave alice@example.com alice-secret-pw
 is "10 failures on any accounts pause logins from that network" "$STATUS" 429
 sql "DELETE FROM login_attempts"
+
+echo "== tools/hash-password.php"
+if command -v php >/dev/null; then
+    HASH_PW=(php "$ROOT/tools/hash-password.php")
+    H=$(printf 'frank-secret-pw\nfrank-secret-pw\n' | "${HASH_PW[@]}" 2>/dev/null)
+    case "$H" in '$2y$'*) r=0;; *) r=1;; esac; ok $r "prints a bcrypt hash" "$H"
+    sql "INSERT INTO users(email, pwd) VALUES ('frank@example.com', '$H')"
+    login frank frank@example.com frank-secret-pw
+    is "an account added with that hash logs in" "$STATUS|$(j .email)" "200|frank@example.com"
+    OUT=$(printf 'one-pw\nanother-pw\n' | "${HASH_PW[@]}" 2>/dev/null); r=$?
+    [ "$r" != 0 ] && [ -z "$OUT" ]; ok $? "two different entries: prints nothing and fails"
+    OUT=$(printf '\n\n' | "${HASH_PW[@]}" 2>/dev/null); r=$?
+    [ "$r" != 0 ] && [ -z "$OUT" ]; ok $? "an empty password: prints nothing and fails"
+else
+    echo "SKIP  tools/hash-password.php (needs php)"
+fi
 
 echo "== Sessions"
 F=$("${CURL[@]}" -D - -o /dev/null -b 'PEXSESSID=attackerchosen123' "$API?route=session" | tr -d '\r' | grep -i '^set-cookie: PEXSESSID' | sed 's/.*PEXSESSID=//; s/;.*//')
@@ -416,7 +445,7 @@ if [ -n "$SESSION_DIR" ] && [ -f "$SESSION_DIR/sess_$(sid bob)" ]; then
     is "idle session expires: 401 with the message for the login page" "$STATUS|$(j .message)" "401|Your session expired. Please log in again."
     call bob GET session
     is "the message is shown only once" "$(j .loggedIn)|$(j .message)" "false|null"
-    login bob bob@example.com bob-plain-pw
+    login bob bob@example.com bob-secret-pw
     sed -i 's/login_time|i:[0-9]*/login_time|i:1000/' "$SESSION_DIR/sess_$(sid bob)"
     call bob GET session
     is "a session older than 12 hours expires, even if active" "$(j .loggedIn)|$(j .message)" "false|Your session expired. Please log in again."
@@ -427,7 +456,7 @@ fi
 echo "== Logout"
 call alice POST logout '{}' -;            is "logout without the token -> 403" "$STATUS" 403
 call alice GET session;                   is "still logged in" "$(j .loggedIn)" true
-call alice POST unlock '{"password": "alice-old-plain-pw"}'
+call alice POST unlock '{"password": "alice-secret-pw"}'
 is "numbers shown before logging out" "$STATUS" 200
 call alice POST logout
 is "logout -> 200" "$STATUS" 200
@@ -435,8 +464,8 @@ header set-cookie | grep -qi 'PEXSESSID=deleted\|PEXSESSID=;'; ok $? "logout cle
 printf '%s\n' "$HEADERS" | grep -i '^set-cookie: PEXSESSID' | grep -qi 'path=/;\|path=/$'; ok $? "and also an old cookie from before the split (path /)"
 call alice GET networth;                  is "logged out: data -> 401" "$STATUS" 401
 call alice POST logout;                   is "logout again -> 401" "$STATUS" 401
-login alice ALICE@example.com alice-old-plain-pw
-is "hashed password works; email is not case-sensitive" "$STATUS|$(j .email)" "200|alice@example.com"
+login alice ALICE@example.com alice-secret-pw
+is "log in again; email is not case-sensitive" "$STATUS|$(j .email)" "200|alice@example.com"
 call alice GET networth;                  is "a new login starts with the numbers hidden" "$(j .locked)" true
 
 echo

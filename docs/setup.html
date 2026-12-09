@@ -65,8 +65,9 @@
 <pre><code class="language-sh">mysql -h &lt;server&gt; -u &lt;user&gt; -p &lt;database&gt; &lt; backend/schema.sql</code></pre></li>
 <li><p><strong>Add the spend types</strong> people will choose from:</p>
 <pre><code class="language-sql">INSERT INTO spendtype(name) VALUES ('Grocery'), ('Restaurant'), ('Office Commute'), ('Medicine');</code></pre></li>
-<li><p><strong>Create your login</strong> (see <a href="#managing-accounts">Managing accounts</a>):</p>
-<pre><code class="language-sql">INSERT INTO users(email, pwd) VALUES ('you@example.com', 'choose-a-long-password');</code></pre></li>
+<li><p><strong>Create your login.</strong> The database stores only a hash of your password, never the password itself. Make the hash on your own computer, then insert your email with it (see <a href="#managing-accounts">Managing accounts</a>):</p>
+<pre><code class="language-sh">php tools/hash-password.php</code></pre>
+<pre><code class="language-sql">INSERT INTO users(email, pwd) VALUES ('you@example.com', '&lt;the hash&gt;');</code></pre></li>
 <li><strong>Fill in the credentials.</strong> Copy <code>backend/.env.example</code> to <code>backend/.env</code> and replace the <code>REPLACE_WITH_…</code> values with the details from step 1. See <a href="#the-env-file">The .env file</a>.</li>
 <li><strong>Set your domain.</strong> Line 5 of <code>.htaccess</code> redirects every plain-HTTP visit to <code>https://mona.zya.me</code>. Change it to your own domain.</li>
 <li><p><strong>Upload</strong> to the site's web folder (<code>htdocs</code> or <code>public_html</code>), preferably over FTP with TLS (FTPS), keeping the folders:</p>
@@ -76,8 +77,8 @@ frontend/   index.html  login.html  networth.html  favicon.ico
             js/api.js  js/login.js  js/spendings.js  js/networth.js
             images/logo.png  images/icon-192.png  images/apple-touch-icon.png
 backend/    .htaccess  .env  index.php  Controller.php  bootstrap.php  config.php</code></pre>
-<p>Don't upload <code>docs/</code>, <code>tests/</code>, <code>dev-router.php</code>, <code>backend/.env.example</code>, <code>backend/schema.sql</code> or <code>.gitignore</code>: the site doesn't need them. Never upload <code>.git/</code>, which holds the whole history.</p></li>
-<li><strong>Log in</strong> at <code>https://&lt;your-domain&gt;/</code>. Your password is replaced with a secure hash on this first login.</li>
+<p>Don't upload <code>docs/</code>, <code>tests/</code>, <code>tools/</code>, <code>dev-router.php</code>, <code>backend/.env.example</code>, <code>backend/schema.sql</code> or <code>.gitignore</code>: the site doesn't need them. Never upload <code>.git/</code>, which holds the whole history.</p></li>
+<li><strong>Log in</strong> at <code>https://&lt;your-domain&gt;/</code>.</li>
 </ol>
 <h2 id="running-it-on-your-own-computer">Running it on your own computer<a class="anchor" href="#running-it-on-your-own-computer" aria-label="Link to this section">#</a></h2>
 <ol>
@@ -124,10 +125,15 @@ backend/    .htaccess  .env  index.php  Controller.php  bootstrap.php  config.ph
 </table>
 <h2 id="managing-accounts">Managing accounts<a class="anchor" href="#managing-accounts" aria-label="Link to this section">#</a></h2>
 <p>There is no sign-up or change-password page, so accounts are managed in the database, for example in phpMyAdmin's <strong>SQL</strong> tab.</p>
-<p><strong>Add an account.</strong> Insert the email with a temporary password in plain text. The app replaces it with a secure hash the first time that person logs in, so ask them to log in soon.</p>
-<pre><code class="language-sql">INSERT INTO users(email, pwd) VALUES ('friend@example.com', 'a-long-temporary-password');</code></pre>
-<p><strong>Reset a password.</strong> This works the same way: the plain text is hashed at the next login.</p>
-<pre><code class="language-sql">UPDATE users SET pwd = 'a-new-temporary-password' WHERE email = 'friend@example.com';</code></pre>
+<p><strong>Passwords are stored only as hashes.</strong> The <code>pwd</code> column must hold a hash, never the password itself: an account whose <code>pwd</code> isn't a hash can't log in. Make the hash on your own computer with PHP, from the project folder (on Windows, PHP in WSL works):</p>
+<pre><code class="language-sh">php tools/hash-password.php</code></pre>
+<p>Type the password twice; it doesn't show as you type. The script prints a hash starting with <code>$2y$</code>. Put it in the SQL below in place of <code>&lt;hash&gt;</code>. Only the hash reaches the database; the password itself is never stored anywhere.</p>
+<p><strong>Add an account.</strong> Choose a temporary password, make its hash, and insert the email with the hash. Give the person the password itself separately.</p>
+<pre><code class="language-sql">INSERT INTO users(email, pwd) VALUES ('friend@example.com', '&lt;hash&gt;');</code></pre>
+<p><strong>Reset a password.</strong> Make the hash of a new password, then:</p>
+<pre><code class="language-sql">UPDATE users SET pwd = '&lt;hash&gt;' WHERE email = 'friend@example.com';</code></pre>
+<p><strong>Find passwords stored as plain text.</strong> Every email this lists can't log in until its password is reset as above:</p>
+<pre><code class="language-sql">SELECT email FROM users WHERE pwd NOT LIKE '$2y$%';</code></pre>
 <p><strong>Unlock an account</strong> paused after too many failed logins, instead of waiting 15 minutes:</p>
 <pre><code class="language-sql">DELETE FROM login_attempts WHERE email = 'friend@example.com';</code></pre>
 <p><strong>Change an account's email.</strong> Their spends and net worth move with it. They need to log out and back in afterwards.</p>
@@ -148,6 +154,7 @@ DELETE FROM spendtype WHERE name = 'Random';</code></pre>
 <li><strong>Code changes:</strong> upload the files you changed to the same place, keeping the folders. A change to an endpoint usually touches both <code>backend/</code> and <code>frontend/js/</code>, so upload both together.</li>
 <li><strong><code>backend/.env</code>:</strong> it stays on the server between updates. Upload it again only when the database credentials change.</li>
 <li><strong>New tables:</strong> if a change adds a table to <code>backend/schema.sql</code>, run that <code>CREATE TABLE</code> in phpMyAdmin too. The exception is <code>login_attempts</code>, which the app creates itself if it is missing.</li>
+<li><strong>Updating from a version that accepted plain-text passwords</strong> (before December 2026): those versions replaced a plain-text password with a hash at that person's next login. This one refuses it instead. Before uploading, run the plain-text check in <a href="#managing-accounts">Managing accounts</a> and reset every password it lists.</li>
 <li><strong>Browsers pick up changes straight away:</strong> <code>.htaccess</code> tells them to check for a newer copy of the pages, styles and scripts on every visit.</li>
 <li><strong>Check afterwards:</strong> open the site and log in. Then confirm that <code>https://&lt;your-domain&gt;/backend/.env</code> and <code>https://&lt;your-domain&gt;/backend/config.php</code> show an error, not their contents.</li>
 </ul>
@@ -163,7 +170,8 @@ DELETE FROM spendtype WHERE name = 'Random';</code></pre>
 <p><code>tests/api-test.sh</code> checks the whole backend and the site rules from the outside, with about 230 checks. It covers:</p>
 <ul>
 <li>every endpoint;</li>
-<li>login, the password upgrade and login throttling;</li>
+<li>login, password hashes (a plain-text password never works) and login throttling;</li>
+<li><code>tools/hash-password.php</code>;</li>
 <li>the password that shows the amounts;</li>
 <li>sessions and their time limits;</li>
 <li>CSRF tokens;</li>
@@ -171,7 +179,7 @@ DELETE FROM spendtype WHERE name = 'Random';</code></pre>
 <li>that no account can see or change another's data;</li>
 <li>which files the web server will and won't serve.</li>
 </ul>
-<p>It needs bash, curl, jq and the <code>mariadb</code> (or <code>mysql</code>) command-line client, plus a running copy of the app, for example with <code>dev-router.php</code>. That copy must use a <strong>throwaway database</strong>: the script empties the database and loads <code>backend/schema.sql</code> into it. For that reason it refuses to run unless the database name contains <code>test</code>.</p>
+<p>It needs bash, curl, jq and the <code>mariadb</code> (or <code>mysql</code>) command-line client, plus PHP to test <code>tools/hash-password.php</code> (skipped without it), plus a running copy of the app, for example with <code>dev-router.php</code>. That copy must use a <strong>throwaway database</strong>: the script empties the database and loads <code>backend/schema.sql</code> into it. For that reason it refuses to run unless the database name contains <code>test</code>.</p>
 <pre><code class="language-sh">BASE_URL=http://127.0.0.1:8000 \
 DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=spend_test DB_USER=me DB_PASS=secret \
 SESSION_DIR=/path/to/php/sessions \
@@ -215,7 +223,7 @@ fi</code></pre>
 <tr><td>The site root shows <strong>Not Found</strong>, but <code>/frontend/</code> works</td><td>The top-level <code>.htaccess</code> is missing, or the host doesn't allow mod_rewrite in <code>.htaccess</code> files.</td></tr>
 <tr><td>A page stays blank</td><td>JavaScript is turned off, or a script didn't load. Check the browser's developer tools (Console tab).</td></tr>
 <tr><td>The <strong>Type of spend</strong> list is empty</td><td>The <code>spendtype</code> table has no rows. See <a href="#managing-spend-types">Managing spend types</a>.</td></tr>
-<tr><td>A new account can't log in</td><td>Check the email is exactly as inserted. If logins are paused, see <a href="#managing-accounts">Unlock an account</a>.</td></tr>
+<tr><td>A new account can't log in</td><td>Its <code>pwd</code> must be a hash from <code>tools/hash-password.php</code>, not the password itself. If it isn't, the PHP error log has a line starting <code>[spend_n_worth] The password stored for</code>: reset the password as in <a href="#managing-accounts">Managing accounts</a>. Also check the email is exactly as inserted. If logins are paused, see <a href="#managing-accounts">Unlock an account</a>.</td></tr>
 <tr><td>A page shows PHP code, or downloads a file</td><td>PHP isn't enabled for the folder. Check the hosting settings.</td></tr>
 <tr><td><code>backend/.env</code> or <code>backend/config.php</code> can be opened in a browser</td><td><code>backend/.htaccess</code> is missing, or the server ignores it. Upload it, or ask the host to enable <code>.htaccess</code> files (AllowOverride).</td></tr>
 <tr><td><strong>This page has expired. Refresh the page and try again.</strong> on every change</td><td>The browser is blocking the session cookie. Allow cookies for the site, and use the same address (<code>https://</code>, same domain) every time.</td></tr>
@@ -246,6 +254,7 @@ fi</code></pre>
 <tr><td><code>backend/schema.sql</code></td><td>The database tables.</td></tr>
 <tr><td><code>dev-router.php</code></td><td>For running the app with PHP's built-in server on your own computer. Never uploaded.</td></tr>
 <tr><td><code>tests/api-test.sh</code></td><td>The API and site tests. See <a href="#testing">Testing</a>.</td></tr>
+<tr><td><code>tools/hash-password.php</code></td><td>Prints the hash of a password, for adding an account or resetting a password. See <a href="#managing-accounts">Managing accounts</a>. Run on your own computer, never uploaded.</td></tr>
 <tr><td><code>docs/</code></td><td>This documentation: the Markdown files, and the same pages with a dark theme (<code>index.html</code>, <code>setup.html</code>, <code>api.html</code>) to open in any browser. After editing the Markdown, rebuild them with <code>node docs/build-html.js</code>. <code>docs/images/</code> holds the screenshots, the logo (<code>logo.png</code>, and <code>logo-banner.png</code>, the logo on a dark panel so it reads on GitHub's light theme too) and the favicon.</td></tr>
 </tbody>
 </table>
@@ -273,7 +282,7 @@ fi</code></pre>
 <p>Deleting an account deletes its spends and net worth rows. Deleting a spend type deletes its spends, and renaming one renames them.</p>
 <h3 id="security-measures">Security measures<a class="anchor" href="#security-measures" aria-label="Link to this section">#</a></h3>
 <ul>
-<li><strong>Passwords</strong> are hashed with PHP's <code>password_hash</code>. An old plain-text password is checked once and immediately replaced with a hash. Unknown emails take as long to check as real ones, so response times don't reveal which emails exist.</li>
+<li><strong>Passwords</strong> are stored only as hashes made with PHP's <code>password_hash</code> (bcrypt). A <code>pwd</code> value that isn't a hash never matches, so a password typed into the database as plain text can't be used to log in. A hash made with older settings is replaced at the next login. Unknown emails, and accounts without a hash, take as long to check as real ones, so response times don't reveal which emails exist.</li>
 <li><strong>Login throttling</strong> counts failed attempts per IP address and per email in <code>login_attempts</code>, with the limits in <code>config.php</code>.</li>
 <li><strong>Amounts</strong> (spends, totals and net worth) are sent only after the password is entered again on either page (<code>unlock</code>), and only for <code>unlock_seconds</code>. The unlock is kept in the session, so a new login starts with them hidden. Wrong passwords count in <code>login_attempts</code> like failed logins.</li>
 <li><strong>Sessions</strong> use a cookie (<code>PEXSESSID</code>) marked HttpOnly and SameSite=Lax, and Secure over HTTPS. It is sent only to <code>/backend/</code>, so the pages themselves never receive it. The session ID changes at login, and the idle and absolute time limits end sessions on the server.</li>

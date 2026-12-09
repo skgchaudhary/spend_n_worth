@@ -94,7 +94,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' -H 'X-CSRF-Token: 41ab…
 <li><strong>401</strong> &quot;Invalid email or password.&quot; for a wrong password, an unknown email or a malformed email: the message never says which.</li>
 <li><strong>429</strong> &quot;Too many failed attempts. Try again in 15 minutes.&quot; after 5 failures for that email, or 10 for any emails, from the same IP address within 15 minutes. The limits are in <code>config.php</code>.</li>
 </ul>
-<p>A user whose stored password is still plain text is logged in once and the password is replaced with a hash. A successful login clears that email's failed attempts from that IP address. When someone is already logged in, <code>login</code> changes nothing and returns the current email.</p>
+<p>Only a password stored as a hash can log in: an account whose stored password isn't one, such as plain text typed into the database, gets the same 401. A successful login clears that email's failed attempts from that IP address. When someone is already logged in, <code>login</code> changes nothing and returns the current email.</p>
 <h3 id="post-logout">POST logout<a class="anchor" href="#post-logout" aria-label="Link to this section">#</a></h3>
 <p>Body: <code>{}</code>. Login needed. Ends the session on the server and clears the cookie. <strong>200:</strong> <code>{&quot;ok&quot;: true}</code>.</p>
 <h2 id="spends">Spends<a class="anchor" href="#spends" aria-label="Link to this section">#</a></h2>

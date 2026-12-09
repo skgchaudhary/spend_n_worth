@@ -41,9 +41,9 @@ final class Controller
     }
 
     /**
-     * POST login {email, password}. Passwords are stored as password_hash() hashes; a user row
-     * that still holds a plain-text password (the old scheme) is accepted once and re-saved as
-     * a hash. Failed attempts are counted per network address to slow down password guessing.
+     * POST login {email, password}. Passwords are stored only as password_hash() hashes; a user
+     * row holding anything else, such as a plain-text password, can't log in (checkPassword).
+     * Failed attempts are counted per network address to slow down password guessing.
      */
     public function login(array $in): array
     {
@@ -498,24 +498,25 @@ final class Controller
     /* -------------------------------------------------------------- */
 
     /**
-     * Whether $password is the user's password. A stored plain-text password (the old scheme) or
-     * an outdated hash is replaced with a fresh hash once it matches.
+     * Whether $password is the user's password. Only a password_hash() hash is accepted: a stored
+     * value that isn't one, such as a password typed into the database as plain text, never
+     * matches. A hash made with older settings is replaced with a fresh one once it matches.
      */
     private function checkPassword(PDO $pdo, string $email, string $stored, string $password): bool
     {
-        if (password_get_info($stored)['algoName'] !== 'unknown') {
-            $ok = password_verify($password, $stored);
-            if ($ok && password_needs_rehash($stored, PASSWORD_DEFAULT)) {
-                $this->savePasswordHash($pdo, $email, $password);
-            }
-            return $ok;
+        if (password_get_info($stored)['algoName'] === 'unknown') {
+            error_log("[spend_n_worth] The password stored for $email is not a hash, so it can't log in."
+                . ' Reset it with a hash from tools/hash-password.php (docs/SETUP.md, "Managing accounts").');
+            password_hash($password, PASSWORD_DEFAULT); // same time as a real check
+            return false;
         }
-        // Old plain-text password: compare in constant time, then replace it with a hash.
-        $ok = hash_equals($stored, $password);
-        if ($ok) {
+        if (!password_verify($password, $stored)) {
+            return false;
+        }
+        if (password_needs_rehash($stored, PASSWORD_DEFAULT)) {
             $this->savePasswordHash($pdo, $email, $password);
         }
-        return $ok;
+        return true;
     }
 
     private function throttledMessage(): string

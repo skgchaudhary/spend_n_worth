@@ -13,9 +13,9 @@ CREATE TABLE users (
     INDEX(email)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
--- Create your login with your own email and a long password (no default user is created).
--- The plain-text password below is replaced with a secure hash the first time you log in.
--- INSERT INTO users(email, pwd) VALUES('you@example.com', 'choose-a-long-password');
+-- Create your login with your own email and the HASH of a long password (no default user is
+-- created). Make the hash with: php tools/hash-password.php. A plain-text password can't log in.
+-- INSERT INTO users(email, pwd) VALUES('you@example.com', '<hash from tools/hash-password.php>');
 
 -- Failed logins, used to block password guessing. The app also creates this table if it is missing.
 CREATE TABLE login_attempts (
